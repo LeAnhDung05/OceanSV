@@ -1,0 +1,21 @@
+Ocean Survival 0.6
+Surface photographs, normals and roughness from Poly Haven, CC0 1.0
+https://polyhaven.com/license
+
+Coast Sand 05     https://polyhaven.com/a/coast_sand_05
+Forest Floor      https://polyhaven.com/a/forest_floor
+Palm Tree Bark    https://polyhaven.com/a/palm_tree_bark
+
+Mossy Rock        https://polyhaven.com/a/mossy_rock
+Fabric Pattern 05 https://polyhaven.com/a/fabric_pattern_05
+The fabric colour map uses col_01, renamed to diff for the material importer.
+
+Additional ground maps, plant and rock scans, including source geometry, CC0 1.0
+Mud Forest        https://polyhaven.com/a/mud_forest
+Mossy Sandstone   https://polyhaven.com/a/mossy_sandstone
+Rock Moss Set 02  https://polyhaven.com/a/rock_moss_set_02
+Fern 02           https://polyhaven.com/a/fern_02
+Grass Medium 02   https://polyhaven.com/a/grass_medium_02
+
+The posed hand meshes derive from generic-hand/right.glb in WebXR Input Profiles.
+See WebXR-Hand.txt for the full MIT license.
