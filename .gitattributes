@@ -1,0 +1,11 @@
+* text=auto
+*.bat text eol=crlf
+*.sh text eol=lf
+*.png binary
+*.jpg binary
+*.uasset binary
+*.umap binary
+*.mp4 binary
+*.osm binary
+*.glb binary
+*.npz binary

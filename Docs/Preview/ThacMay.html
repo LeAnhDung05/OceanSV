@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Thác Mây · Ocean Survival</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#ebeee4;background:#0b1414;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{width:min(94%,1350px,calc((100svh - 258px)*1.7778));min-width:min(94%,720px);margin:0 auto;padding:25px 0}
+header,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:14px}
+header{margin-bottom:18px}
+small{display:block;font-size:11px;font-weight:650;letter-spacing:.16em;color:#93b6ab}
+h1{margin:3px 0 0;font:normal clamp(25px,3vw,41px)/1.14 Georgia,serif}
+button{cursor:pointer;color:#b7c8bf;font-weight:600;font-family:inherit;font-size:14px;background:transparent;border:0;padding:10px 14px;border-radius:6px}
+button[aria-pressed=true]{color:#172622;background:#ede2bc}
+button:hover:not([aria-pressed=true]){color:white;background:#1e3130}
+button:focus-visible,input:focus-visible{outline:3px solid #ffd686;outline-offset:3px}
+nav{border:1px solid #31423e;padding:4px;border-radius:10px;gap:1px}
+section{position:relative;aspect-ratio:16/9;isolation:isolate;background:#182423;border-radius:8px;overflow:hidden}
+section>*,#cut img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+[hidden]{display:none!important}
+#before{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#divider{width:2px;background:#fcf9eddd;left:var(--split);transform:translateX(-1px)}
+#divider:after{content:'‹  ›';display:grid;place-items:center;border-radius:50%;background:#fff9e8;color:#1c2a29;font:600 23px Georgia;white-space:pre;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:44px;height:44px;box-shadow:0 2px 12px #0005}
+section b{width:fit-content;height:fit-content;top:15px;left:15px;background:#0a1211ca;padding:5px 11px;border-radius:4px;color:white;font-size:12px;letter-spacing:.06em;font-weight:600}
+#next{left:auto;right:15px;color:#ffedc0}
+input{margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+section:has(input:focus-visible){outline:2px solid #edcb73;outline-offset:4px}
+#tools{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:14px 0 0}
+#tools button{padding:0;display:flex;align-items:center;gap:9px;overflow:hidden;text-align:left;background:#152321;border:1px solid #2a3a36;font-weight:500}
+#tools button[aria-pressed=true]{border-color:#f5d895;color:#ffe8b3;background:#27312b}
+#tools img{display:block;width:39%;height:56px;object-fit:cover}
+footer{margin-top:14px;color:#9cb0a8;font-size:13px;align-items:start}
+#caption{color:#e5dcc2}
+footer span:last-child{flex-shrink:0}
+@media(max-width:790px){
+main{padding-top:16px}header,footer{align-items:start;flex-direction:column;gap:10px}
+header{margin-bottom:10px}nav{width:100%}nav button{flex:1;padding:9px 0}
+#tools{gap:5px}#tools button{display:block;font-size:12px;text-align:center;padding-bottom:6px}
+#tools img{width:100%;height:auto;aspect-ratio:1.4;margin-bottom:6px}#divider:after{width:32px;height:32px;font-size:17px}
+section b{font-size:10px;top:8px;left:8px}#next{right:8px}}
+</style>
+<main>
+<header>
+<div><small>OCEAN SURVIVAL &nbsp; / &nbsp; V0.5</small><h1>Nắng rừng Thác Mây</h1></div>
+<nav aria-label="Chế độ xem">
+<button id="compare" aria-pressed="true">So sánh</button>
+<button id="still" aria-pressed="false">Ảnh</button>
+<button id="play" aria-pressed="false">Video · 4 giây</button>
+</nav>
+</header>
+<section style="--split:42%" aria-label="Góc nhìn thứ nhất">
+<img id="after" src="NangRung.png" alt="Rìu đá trước Thác Mây">
+<img id="before" src="falls.png" alt="Thác Mây bản 0.4">
+<b id="old">V0.4</b><b id="next">V0.5</b>
+<div id="divider"></div>
+<input type="range" min="0" max="100" value="42" aria-label="Tỷ lệ ảnh phiên bản 0.4 ở bên trái">
+<video hidden controls playsinline preload="auto" src="NangRung.mp4" poster="NangRung.png"></video>
+</section>
+<div id="tools" aria-label="Vật cầm tay"></div>
+<footer><span id="caption" aria-live="polite"></span><span>Ảnh và video dựng bằng Blender từ mô hình game.</span></footer>
+</main>
+<script>
+const $=q=>document.querySelector(q)
+const scene=$('section'), range=$('input'), video=$('video')
+const props=[
+ ['Rìu đá','NangRung','Đầu rìu được buộc chéo. Ngón cái khóa phía trên ngón trỏ.'],
+ ['Giáo','Giao','Tay trái đỡ thân giáo phía trước, tay phải giữ gần đuôi.'],
+ ['Búa đá','Bua','Lòng bàn tay mở rộng theo đường kính cán búa.'],
+ ['Dừa','Dua','Hai tay ôm hai bên quả dừa, để hở phần miệng đã gọt.'],
+ ['Đồ nướng','DoNuong','Các ngón tay khép lại quanh que xiên dưới phần thức ăn.']
+]
+let current=0
+const items=props.map(([name,file],i)=>{
+ const button=document.createElement('button')
+ button.innerHTML='<img alt="" src="'+file+'.png">'+name
+ button.onclick=()=>mode('still',i)
+ $('#tools').append(button)
+ return button
+})
+function mode(id,index=current){
+ const pair=id==='compare', playing=id==='play'
+ current=pair||playing?0:index
+ const [name,file,caption]=props[current]
+ for(const btn of document.querySelectorAll('nav button'))btn.setAttribute('aria-pressed',String(btn.id===id))
+ items.forEach((btn,i)=>btn.setAttribute('aria-pressed',String(!playing&&current===i)))
+ for(const el of [$('#before'),$('#old'),$('#next'),$('#divider'),range])el.hidden=!pair
+ $('#after').hidden=playing
+ $('#after').src=file+'.png'
+ $('#after').alt=name+' tại Thác Mây'
+ video.hidden=!playing
+ if(playing)video.play().catch(()=>{})
+ else video.pause()
+ $('#caption').textContent=pair?'Kéo thanh dọc để so sánh hai phiên bản từ cùng một vị trí.':playing?'Đi ngược dòng suối rồi nâng rìu lên quan sát.':caption
+}
+range.oninput=()=>scene.style.setProperty('--split',range.value+'%')
+for(const b of document.querySelectorAll('nav button'))b.onclick=()=>mode(b.id)
+mode('compare')
+</script>
+</html>
