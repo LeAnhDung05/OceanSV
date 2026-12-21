@@ -1,0 +1,24 @@
+{
+  "verts": 2674,
+  "tris": 3840,
+  "kinds": [
+    8
+  ],
+  "material_slots": [
+    "Solid (kind=8 only, 0 baked leaves)"
+  ],
+  "bbox_min_cm": [
+    -51.03,
+    -29.54,
+    -22.0
+  ],
+  "bbox_max_cm": [
+    50.93,
+    32.08,
+    27.09
+  ],
+  "above_ground_radius_xy_cm": 48.82,
+  "full_radius_xy_cm": 52.01,
+  "buried_skirt_z_cm": -22.0,
+  "height_above_ground_cm": 27.09
+}

@@ -1,0 +1,33 @@
+A0 1355 pivots 9 MossSlab 938 grass
+min terrain cm / track m / bank m 362.3552293 0.004415 8.7986644
+grass pairs 55 above 1 cm 44 distinct rocks 9 Counter({'Sedge': 17, 'FineGrass': 14, 'ShadeGrass': 9, 'Grass': 4})
+other pairs 17 above 1 cm 11 distinct rocks 4 Counter({'WoodSorrel': 5, 'WildFernB': 2, 'WildFern': 2, 'WildFernC': 2})
+B1 1355 pivots 9 MossSlab 938 grass
+min terrain cm / track m / bank m 362.3552293 0.004415 8.7986644
+grass pairs 71 above 1 cm 64 distinct rocks 9 Counter({'Sedge_N1': 32, 'FineGrass_N1': 17, 'ShadeGrass_N1': 13, 'Grass_N1': 2})
+other pairs 26 above 1 cm 22 distinct rocks 9 Counter({'WoodSorrel': 6, 'WildFern': 3, 'WildFernC': 3, 'WildFernB': 2, 'SunDaisy': 2, 'Fern': 2, 'Laurel': 2, 'TreeFern': 1, 'BirdFern': 1})
+B2 1355 pivots 9 MossSlab 938 grass
+min terrain cm / track m / bank m 362.3552293 0.004415 8.7986644
+N1 grass 840 min swept clearance cm -89.0991 nonpositive 125
+grass pairs 71 above 1 cm 64 distinct rocks 9 Counter({'Sedge_N1': 32, 'FineGrass_N1': 17, 'ShadeGrass_N1': 13, 'Grass_N1': 2})
+other pairs 26 above 1 cm 22 distinct rocks 9 Counter({'WoodSorrel': 6, 'WildFern': 3, 'WildFernC': 3, 'WildFernB': 2, 'SunDaisy': 2, 'Fern': 2, 'Laurel': 2, 'TreeFern': 1, 'BirdFern': 1})
+B3 1064 pivots 9 MossSlab 697 grass
+min terrain cm / track m / bank m 362.3552293 0.740141 8.7986644
+N1 grass 618 min swept clearance cm 1.4111 nonpositive 0
+grass pairs 0 above 1 cm 0 distinct rocks 0 Counter()
+other pairs 0 above 1 cm 0 distinct rocks 0 Counter()
+B4 1064 pivots 9 MossSlab 697 grass
+min terrain cm / track m / bank m 362.3552293 0.740141 8.7986644
+N1 grass 618 min swept clearance cm 1.4111 nonpositive 0
+grass pairs 0 above 1 cm 0 distinct rocks 0 Counter()
+other pairs 0 above 1 cm 0 distinct rocks 0 Counter()
+seed-pre 1048 pivots 12 MossSlab 670 grass
+min terrain cm / track m / bank m 365.476153 0.7593752 8.8014283
+N1 grass 585 min swept clearance cm 1.0303 nonpositive 0
+grass pairs 0 above 1 cm 0 distinct rocks 0 Counter()
+other pairs 5 above 1 cm 4 distinct rocks 4 Counter({'Bamboo_N1': 3, 'FanPalm': 1})
+seed 1116 pivots 7 MossSlab 707 grass
+min terrain cm / track m / bank m 365.476153 0.7593752 8.8014283
+N1 grass 621 min swept clearance cm 1.2528 nonpositive 0
+grass pairs 0 above 1 cm 0 distinct rocks 0 Counter()
+other pairs 0 above 1 cm 0 distinct rocks 0 Counter()

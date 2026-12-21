@@ -1,0 +1,41 @@
+A0 57 verified PNGs, same metadata 57
+A0 13 identical captures 1355 unique transforms including mesh, XYZ, yaw, scale
+mesh counts {}
+B1 27 verified PNGs, same metadata 27
+B1 13 identical captures 1355 unique transforms including mesh, XYZ, yaw, scale
+mesh counts {'Bamboo_N1': 5, 'FineGrass_N1': 292, 'Grass_N1': 68, 'MossSlab_N1': 9, 'Sedge_N1': 330, 'ShadeGrass_N1': 150, 'Taro_N1': 7}
+B2 57 verified PNGs, same metadata 57
+B2 13 identical captures 1355 unique transforms including mesh, XYZ, yaw, scale
+mesh counts {'Bamboo_N1': 5, 'FineGrass_N1': 292, 'Grass_N1': 68, 'MossSlab_N1': 9, 'Sedge_N1': 330, 'ShadeGrass_N1': 150, 'Taro_N1': 7}
+B2 22 maps, resident mips ['12/12']
+B3 35 verified PNGs, same metadata 33
+B3 14 identical captures 1064 unique transforms including mesh, XYZ, yaw, scale
+B3 difference from B4 added / removed 0 0
+mesh counts {'Bamboo_N1': 5, 'DryLeaves3D_N1': 19, 'FineGrass_N1': 228, 'Grass_N1': 46, 'MossSlab_N1': 9, 'Sedge_N1': 233, 'ShadeGrass_N1': 111, 'Taro_N1': 7}
+B3 22 maps, resident mips ['12/12']
+B4 59 verified PNGs, same metadata 57
+B4 14 identical captures 1064 unique transforms including mesh, XYZ, yaw, scale
+B4 difference from B4 added / removed 0 0
+mesh counts {'Bamboo_N1': 5, 'DryLeaves3D_N1': 19, 'FineGrass_N1': 228, 'Grass_N1': 46, 'MossSlab_N1': 9, 'Sedge_N1': 233, 'ShadeGrass_N1': 111, 'Taro_N1': 7}
+B4 22 maps, resident mips ['12/12']
+clay0 7 verified PNGs, same metadata 7
+clay1 7 verified PNGs, same metadata 7
+leafGrey 7 verified PNGs, same metadata 7
+seed 16 verified PNGs, same metadata 14
+seed 6 identical captures 1116 unique transforms including mesh, XYZ, yaw, scale
+seed difference from B4 added / removed 1034 982
+mesh counts {'Bamboo_N1': 5, 'DryLeaves3D_N1': 20, 'FineGrass_N1': 233, 'Grass_N1': 41, 'MossSlab_N1': 7, 'Sedge_N1': 243, 'ShadeGrass_N1': 104, 'Taro_N1': 7}
+seed 22 maps, resident mips ['12/12', '7/12']
+entry 13 verified PNGs, same metadata 11
+entry 6 identical captures 1064 unique transforms including mesh, XYZ, yaw, scale
+entry difference from B4 added / removed 0 0
+mesh counts {'Bamboo_N1': 5, 'DryLeaves3D_N1': 19, 'FineGrass_N1': 228, 'Grass_N1': 46, 'MossSlab_N1': 9, 'Sedge_N1': 233, 'ShadeGrass_N1': 111, 'Taro_N1': 7}
+entry 22 maps, resident mips ['12/12', '7/12']
+pie 13 verified PNGs, same metadata secondary viewport
+pie 6 identical captures 1064 unique transforms including mesh, XYZ, yaw, scale
+pie difference from B4 added / removed 0 0
+mesh counts {'Bamboo_N1': 5, 'DryLeaves3D_N1': 19, 'FineGrass_N1': 228, 'Grass_N1': 46, 'MossSlab_N1': 9, 'Sedge_N1': 233, 'ShadeGrass_N1': 111, 'Taro_N1': 7}
+pie 22 maps, resident mips ['12/12']
+lumen 13 verified PNGs, same metadata 4
+wind 14 verified PNGs, same metadata 3
+OK 13 groups

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="vi"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rừng Bình Minh · Đối chiếu A2</title>
+<style>
+:root{color-scheme:dark;--ink:#f3f4e9;--muted:#b2bfb4;--bg:#101612;--panel:#1b251f;--line:#435448;--accent:#d0ee93;--split:50%}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.5 system-ui,sans-serif}
+main{max-width:calc(1280px + 4rem);margin:auto;padding:1.5rem 2rem}
+header,nav,.meta,.controls,.links,footer{display:flex;gap:1rem;flex-wrap:wrap;align-items:center;justify-content:space-between}
+header{border-bottom:1px solid var(--line);padding-bottom:1rem}
+.eyebrow{letter-spacing:.14em;font:600 .75rem ui-monospace,monospace;color:var(--accent);text-transform:uppercase}
+h1{font-size:clamp(1.5rem,3vw,2rem);font-weight:550;letter-spacing:-.035em;margin:.25rem 0 0}
+nav,.links{justify-content:flex-start}
+a{color:var(--accent);text-underline-offset:.24em}
+a:hover{color:var(--ink)}
+a:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.controls{margin:1rem 0;align-items:end}
+label{flex:1;min-width:10rem;color:var(--muted);font-size:.875rem}
+label:first-child{flex:1.4}
+select,button{display:block;color:var(--ink);font:inherit;font-size:1rem;background:var(--panel);border:1px solid var(--line);border-radius:.25rem;padding:.625rem .75rem;min-height:2.75rem;cursor:pointer}
+select{margin-top:.25rem;width:100%}
+button:hover,select:hover{border-color:var(--accent)}
+.meta{margin:.5rem 0 .75rem;color:var(--muted);font-size:.875rem}
+#frame{width:100%;aspect-ratio:16/9;position:relative;overflow:hidden;background:var(--panel);isolation:isolate}
+#frame:focus-within{outline:3px solid var(--accent);outline-offset:3px}
+#frame img{width:100%;height:100%;position:absolute;inset:0;user-select:none}
+#original{clip-path:inset(0 calc(100% - var(--split)) 0 0)}
+#divider{position:absolute;top:0;bottom:0;left:var(--split);width:2px;background:white;box-shadow:0 0 4px #0008}
+#divider:after{content:'‹  ›';font:600 1.5rem/2.5rem system-ui;text-align:center;color:var(--bg);background:var(--ink);width:2.5rem;height:2.5rem;border-radius:50%;display:block;position:absolute;top:50%;transform:translate(-50%,-50%)}
+input{margin:0;width:100%;height:100%;position:absolute;inset:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+.badge{position:absolute;top:.75rem;padding:.25rem .625rem;background:#101612e8;color:var(--ink);font-size:.875rem}
+#tagL{left:.75rem}#tagR{right:.75rem}
+footer{margin:1rem 0;font-size:.875rem;color:var(--muted)}
+#message{position:absolute;inset:0;background:var(--panel);display:grid;place-items:center;text-align:center;padding:.75rem}
+#message:empty{display:none}
+@media(max-width:42rem){main{padding:1rem}.controls{gap:.5rem}label{min-width:100%}header,footer,.meta{gap:.5rem}#frame .badge{font-size:.75rem;top:.25rem;padding:.125rem .375rem}#tagL{left:.25rem}#tagR{right:.25rem}nav{gap:.75rem}}
+</style></head><body>
+<main>
+<header><div><div class="eyebrow">Ocean Survival &nbsp; / &nbsp; UE 5.9 &nbsp; / &nbsp; A2</div><h1>Rừng Bình Minh</h1></div>
+<nav aria-label="Tài liệu và video"><a href="Evidence/Control_walk.mp4">Clip trước</a><a href="Evidence/A2_walk.mp4">Clip sau</a><a href="../A2.md">Báo cáo</a></nav></header>
+<div class="controls">
+<label>Thay đổi<select id="pair"></select></label>
+<label>Góc máy<select id="camera"></select></label>
+<label>Chế độ xem<select id="mode"></select></label>
+</div>
+<div class="meta"><span id="info" aria-live="polite"></span><span>1.280 × 720 · FOV 84° · 10:06</span></div>
+<div id="frame">
+<img id="result" alt="Khung sau"><img id="original" alt="Khung trước">
+<span id="tagL" class="badge"></span><span id="tagR" class="badge"></span><span id="divider" aria-hidden="true"></span>
+<input type="range" min="0" max="100" value="50" id="wipe" aria-label="Phần trăm ảnh trước ở bên trái" aria-describedby="hint">
+<div id="message" role="status"></div>
+</div>
+<footer><span id="hint">Kéo vạch hoặc dùng phím ← → để so sánh.</span>
+<div class="links"><a id="before">Ảnh trái 100%</a><a id="after">Ảnh phải 100%</a><button id="reset" type="button">Chia đôi</button></div></footer>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+const cameras={A8:'8 m · đường mòn',A2:'2 m · bụi tre',A05:'0,5 m · gốc tre',Side:'Tre nhìn xiên',Leaf:'0,5 m · lá Taro',LeafSide:'Lá nhìn xiên',Shade:'Dưới tán',Near3:'Cận đá rêu',Rock0:'2 m · đá hướng 1',Rock1:'2 m · đá hướng 2',Rock2:'2 m · đá hướng 3',Near0:'Đá bên đường',R01:'Thảm mục'};
+const pairs=[
+['A0','B4','Toàn cảnh · A0 → B4'],['B4_prev','B4','Nâng cấp Cỏ & Đất · B4 cũ → B4 mới'],['clay0','clay1','B1 · hình học xám'],['A0','B1','B1 · vật liệu cũ'],['B1','B2','B2 · vật liệu mới'],
+['A0','B2','Hình và vật liệu'],['B2','B3','B3 · bố trí'],['B3','B4','B4 · ánh sáng'],['B4','B4','Rời vùng và quay lại'],['B3','leafGrey','Thử lá Taro xám']];
+const modes={Game:'Trong game',Lit:'Lit cố định',LightingOnly:'Chỉ ánh sáng',BaseColor:'Màu gốc',Roughness:'Độ nhám',WorldNormal:'Pháp tuyến',LOD:'Mức chi tiết'};
+const subset=['A05','Side','Leaf','LeafSide','Near3','A2'], buffers=['A05','A2','A8','Leaf','Near3','Shade'];
+function fill(id,list){const s=el(id),v=s.value;s.replaceChildren(...list.map(([k,t])=>new Option(t,k)));if(list.some(([k])=>k===v))s.value=v}
+function slide(){el('frame').style.setProperty('--split',el('wipe').value+'%')}
+let serial=0;
+async function render(){
+ const seq=++serial,p=Number(el('pair').value),[l,r]=pairs[p],c=el('camera').value,m=el('mode').value;
+ const lName=p===2?'A0 xám':p===1?'B4 trước':l,rName=p===2?'B1 xám':p===8?'Quay lại':p===9?'Taro xám':p===1?'B4 mới':r;
+ el('tagL').textContent=lName;el('tagR').textContent=rName;
+ el('info').textContent=cameras[c]+'  ·  '+(m==='Game'?'Phơi sáng gameplay':'Phơi sáng cố định 0,80');
+ const src=(group,mode)=>'Evidence/'+group+'/'+c+'_'+mode+'.png';
+ el('before').href=src(l,m);el('after').href=src(r,p===8?'Regen':m);
+ el('message').textContent='Đang mở hai ảnh…';
+ const imgs=[el('original'),el('result')];
+ imgs.forEach((img,i)=>{img.alt=[lName,rName][i]+' · '+cameras[c]+' · '+modes[m];img.src=el(i?'after':'before').href});
+ try{await Promise.all(imgs.map(img=>img.decode()));if(seq===serial)el('message').textContent=''}
+ catch{if(seq===serial)el('message').textContent='Không mở được ảnh. Kiểm tra thư mục Evidence bên cạnh tệp này.'}
+}
+function changeCamera(){
+ const p=Number(el('pair').value),c=el('camera').value;
+ let keys=[2,8,9].includes(p)?['Lit']:['Game','Lit'];
+ if(buffers.includes(c)){
+   if([0,1,5].includes(p))keys=Object.keys(modes);
+   if([6,7].includes(p))keys.push('LightingOnly');
+ }
+ fill('mode',keys.map(k=>[k,modes[k]]));render()
+}
+function changePair(){
+ const p=Number(el('pair').value);
+ let keys=p===7?['Near3']:[1,8].includes(p)?subset:Object.keys(cameras);
+ fill('camera',keys.map(k=>[k,cameras[k]]));changeCamera()
+}
+fill('pair',pairs.map((p,i)=>[String(i),p[2]]));
+el('pair').onchange=changePair;el('camera').onchange=changeCamera;el('mode').onchange=render;
+el('wipe').oninput=slide;
+el('reset').onclick=()=>{el('wipe').value='50';slide();el('wipe').focus()};
+changePair();
+</script></body></html>

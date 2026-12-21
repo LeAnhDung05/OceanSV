@@ -1,0 +1,4 @@
+B2 40 culms, highest buried edge -66.666 first ridge min -9.241 centre min/max -7.625 25.366 first ridge partly buried 1 second ridge min 3.273 60 tips, highest -25.672
+B3 40 culms, highest buried edge -59.018 first ridge min 0.666 centre min/max 1.214 35.176 first ridge partly buried 0 second ridge min 13.18 60 tips, highest -16.323
+B4 40 culms, highest buried edge -59.018 first ridge min 0.666 centre min/max 1.214 35.176 first ridge partly buried 0 second ridge min 13.18 60 tips, highest -16.323
+seed 40 culms, highest buried edge -59.018 first ridge min 0.666 centre min/max 1.214 35.176 first ridge partly buried 0 second ridge min 13.18 60 tips, highest -16.323

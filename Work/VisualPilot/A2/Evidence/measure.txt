@@ -1,0 +1,109 @@
+[2026.12.21-13.09.19:116][  0]LogTemp: Display: A2 walk separate slot=Ocean_A2_Explore
+[2026.12.21-13.09.20:311][  0]LogTemp: Display: A2 placement floor=1 input=1237 reject=260 output=977 dry=19
+[2026.12.21-13.09.20:321][  0]LogTemp: Display: A2 placement floor=0 input=95 reject=26 output=69 dry=0
+[2026.12.21-13.09.20:323][  0]LogTemp: Display: A2 placement floor=0 input=23 reject=5 output=18 dry=0
+Mon Dec 21 20:09:32 +07 2026
+Bench 0 Bench_A0 1
+[2026.12.21-13.09.33:949][  0]LogTemp: Display: A2 stage=0 salt=0 clay=0 leafClay=0 skylightFactor=1.000
+[2026.12.21-13.09.41:611][101]LogTemp: Display: A0 warm pass=1 pending=0 viewport=X=1280 Y=720
+[2026.12.21-13.10.11:662][782]LogTemp: Display: A0 end pass=1 frames=681 seconds=30.043
+Mon Dec 21 20:10:13 +07 2026
+Bench 1 Bench_B1 1
+[2026.12.21-13.10.16:148][  0]LogTemp: Display: A2 stage=1 salt=0 clay=0 leafClay=0 skylightFactor=1.000
+[2026.12.21-13.10.25:057][101]LogTemp: Display: A0 warm pass=1 pending=0 viewport=X=1280 Y=720
+[2026.12.21-13.10.55:097][839]LogTemp: Display: A0 end pass=1 frames=738 seconds=30.034
+Mon Dec 21 20:10:56 +07 2026
+Bench 2 Bench_B2 1
+[2026.12.21-13.10.59:203][  0]LogTemp: Display: A2 stage=2 salt=0 clay=0 leafClay=0 skylightFactor=1.000
+[2026.12.21-13.11.07:288][101]LogTemp: Display: A0 warm pass=1 pending=0 viewport=X=1280 Y=720
+[2026.12.21-13.11.37:297][815]LogTemp: Display: A0 end pass=1 frames=714 seconds=30.003
+Mon Dec 21 20:11:38 +07 2026
+Bench 3 Bench_B3 1
+[2026.12.21-13.11.41:901][  0]LogTemp: Display: A2 stage=3 salt=0 clay=0 leafClay=0 skylightFactor=1.000
+[2026.12.21-13.11.49:779][101]LogTemp: Display: A0 warm pass=1 pending=0 viewport=X=1280 Y=720
+[2026.12.21-13.12.19:795][862]LogTemp: Display: A0 end pass=1 frames=761 seconds=30.013
+Mon Dec 21 20:12:21 +07 2026
+Bench 4 Bench_B4 1
+[2026.12.21-13.12.24:456][  0]LogTemp: Display: A2 stage=4 salt=0 clay=0 leafClay=0 skylightFactor=1.550
+[2026.12.21-13.12.32:621][101]LogTemp: Display: A0 warm pass=1 pending=0 viewport=X=1280 Y=720
+[2026.12.21-13.13.02:630][853]LogTemp: Display: A0 end pass=1 frames=752 seconds=30.001
+Mon Dec 21 20:13:03 +07 2026
+Bench 4 Bench_B4 2
+[2026.12.21-13.13.06:327][  0]LogTemp: Display: A2 stage=4 salt=0 clay=0 leafClay=0 skylightFactor=1.550
+[2026.12.21-13.13.13:912][101]LogTemp: Display: A0 warm pass=1 pending=0 viewport=X=1280 Y=720
+[2026.12.21-13.13.43:935][862]LogTemp: Display: A0 end pass=1 frames=761 seconds=30.019
+Mon Dec 21 20:13:45 +07 2026
+Bench 3 Bench_B3 2
+[2026.12.21-13.13.47:982][  0]LogTemp: Display: A2 stage=3 salt=0 clay=0 leafClay=0 skylightFactor=1.000
+[2026.12.21-13.13.55:628][101]LogTemp: Display: A0 warm pass=1 pending=0 viewport=X=1280 Y=720
+[2026.12.21-13.14.25:640][857]LogTemp: Display: A0 end pass=1 frames=756 seconds=30.008
+Mon Dec 21 20:14:27 +07 2026
+Bench 2 Bench_B2 2
+[2026.12.21-13.14.29:542][  0]LogTemp: Display: A2 stage=2 salt=0 clay=0 leafClay=0 skylightFactor=1.000
+[2026.12.21-13.14.37:384][101]LogTemp: Display: A0 warm pass=1 pending=0 viewport=X=1280 Y=720
+[2026.12.21-13.15.07:396][852]LogTemp: Display: A0 end pass=1 frames=751 seconds=30.006
+Mon Dec 21 20:15:08 +07 2026
+Bench 1 Bench_B1 2
+[2026.12.21-13.15.11:508][  0]LogTemp: Display: A2 stage=1 salt=0 clay=0 leafClay=0 skylightFactor=1.000
+[2026.12.21-13.15.19:250][101]LogTemp: Display: A0 warm pass=1 pending=0 viewport=X=1280 Y=720
+[2026.12.21-13.15.49:274][820]LogTemp: Display: A0 end pass=1 frames=719 seconds=30.021
+Mon Dec 21 20:15:50 +07 2026
+Bench 0 Bench_A0 2
+[2026.12.21-13.15.52:972][  0]LogTemp: Display: A2 stage=0 salt=0 clay=0 leafClay=0 skylightFactor=1.000
+[2026.12.21-13.16.00:255][101]LogTemp: Display: A0 warm pass=1 pending=0 viewport=X=1280 Y=720
+[2026.12.21-13.16.30:264][871]LogTemp: Display: A0 end pass=1 frames=770 seconds=30.006
+Mon Dec 21 20:16:31 +07 2026
+Bench 2 Bench_B2 3
+[2026.12.21-13.16.34:081][  0]LogTemp: Display: A2 stage=2 salt=0 clay=0 leafClay=0 skylightFactor=1.000
+[2026.12.21-13.16.41:580][101]LogTemp: Display: A0 warm pass=1 pending=0 viewport=X=1280 Y=720
+[2026.12.21-13.17.11:600][860]LogTemp: Display: A0 end pass=1 frames=759 seconds=30.016
+Mon Dec 21 20:17:13 +07 2026
+Bench 4 Bench_B4 3
+[2026.12.21-13.17.15:357][  0]LogTemp: Display: A2 stage=4 salt=0 clay=0 leafClay=0 skylightFactor=1.550
+[2026.12.21-13.17.22:881][101]LogTemp: Display: A0 warm pass=1 pending=0 viewport=X=1280 Y=720
+[2026.12.21-13.17.52:906][828]LogTemp: Display: A0 end pass=1 frames=727 seconds=30.023
+Mon Dec 21 20:17:54 +07 2026
+Bench 0 Bench_A0 3
+[2026.12.21-13.17.56:721][  0]LogTemp: Display: A2 stage=0 salt=0 clay=0 leafClay=0 skylightFactor=1.000
+[2026.12.21-13.18.04:180][101]LogTemp: Display: A0 warm pass=1 pending=0 viewport=X=1280 Y=720
+[2026.12.21-13.18.34:219][827]LogTemp: Display: A0 end pass=1 frames=726 seconds=30.035
+Mon Dec 21 20:18:35 +07 2026
+Bench 1 Bench_B1 3
+[2026.12.21-13.18.38:219][  0]LogTemp: Display: A2 stage=1 salt=0 clay=0 leafClay=0 skylightFactor=1.000
+[2026.12.21-13.18.46:716][101]LogTemp: Display: A0 warm pass=1 pending=0 viewport=X=1280 Y=720
+[2026.12.21-13.19.16:735][806]LogTemp: Display: A0 end pass=1 frames=705 seconds=30.014
+Mon Dec 21 20:19:18 +07 2026
+Bench 3 Bench_B3 3
+[2026.12.21-13.19.20:898][  0]LogTemp: Display: A2 stage=3 salt=0 clay=0 leafClay=0 skylightFactor=1.000
+[2026.12.21-13.19.28:942][101]LogTemp: Display: A0 warm pass=1 pending=0 viewport=X=1280 Y=720
+[2026.12.21-13.19.58:978][839]LogTemp: Display: A0 end pass=1 frames=738 seconds=30.029
+Mon Dec 21 20:20:00 +07 2026
+Bench 4 NoCanopy 1 -A2NoCanopyShadow
+[2026.12.21-13.20.02:963][  0]LogTemp: Display: A2 stage=4 salt=0 clay=0 leafClay=0 skylightFactor=1.550
+[2026.12.21-13.20.09:940][101]LogTemp: Display: A0 warm pass=1 pending=0 viewport=X=1280 Y=720
+[2026.12.21-13.20.39:953][ 53]LogTemp: Display: A0 end pass=1 frames=952 seconds=30.010
+Mon Dec 21 20:20:41 +07 2026
+Bench 4 FlatLeaf 1 -A2FlatLeaf
+[2026.12.21-13.20.43:779][  0]LogTemp: Display: A2 stage=4 salt=0 clay=0 leafClay=0 skylightFactor=1.550
+[2026.12.21-13.20.50:207][101]LogTemp: Display: A0 warm pass=1 pending=0 viewport=X=1280 Y=720
+[2026.12.21-13.21.20:230][ 19]LogTemp: Display: A0 end pass=1 frames=918 seconds=30.020
+Mon Dec 21 20:21:21 +07 2026
+Bench 4 ShortWind 1 -A2ShortWind
+[2026.12.21-13.21.23:981][  0]LogTemp: Display: A2 stage=4 salt=0 clay=0 leafClay=0 skylightFactor=1.550
+[2026.12.21-13.21.31:527][101]LogTemp: Display: A0 warm pass=1 pending=0 viewport=X=1280 Y=720
+[2026.12.21-13.22.01:555][873]LogTemp: Display: A0 end pass=1 frames=772 seconds=30.025
+Mon Dec 21 20:22:02 +07 2026
+Bench 4 FogOff 1
+[2026.12.21-13.22.05:217][  0]LogTemp: Display: A2 stage=4 salt=0 clay=0 leafClay=0 skylightFactor=1.550
+[2026.12.21-13.22.12:850][101]LogTemp: Display: A0 warm pass=1 pending=0 viewport=X=1280 Y=720
+[2026.12.21-13.22.42:881][839]LogTemp: Display: A0 end pass=1 frames=738 seconds=30.029
+Mon Dec 21 20:22:44 +07 2026
+Bench 4 OldFloorShadow 1 -A2OldFloorShadow
+[2026.12.21-13.22.46:616][  0]LogTemp: Display: A2 stage=4 salt=0 clay=0 leafClay=0 skylightFactor=1.550
+[2026.12.21-13.22.54:145][101]LogTemp: Display: A0 warm pass=1 pending=0 viewport=X=1280 Y=720
+[2026.12.21-13.23.24:179][869]LogTemp: Display: A0 end pass=1 frames=768 seconds=30.030
+Mon Dec 21 20:23:25 +07 2026
+Bench 4 Ref4 1
+[2026.12.21-13.23.28:069][  0]LogTemp: Display: A2 stage=4 salt=0 clay=0 leafClay=0 skylightFactor=1.550
+[2026.12.21-13.23.35:695][101]LogTemp: Display: A0 warm pass=1 pending=0 viewport=X=1280 Y=720
+[2026.12.21-13.24.05:709][866]LogTemp: Display: A0 end pass=1 frames=765 seconds=30.008

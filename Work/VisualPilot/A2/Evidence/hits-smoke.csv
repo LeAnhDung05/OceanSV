@@ -1,0 +1,4 @@
+rock,plant,species,grass,x_cm,y_cm,z_cm,above_analytic_terrain_cm
+InstancedStaticMeshComponent_11#3,InstancedStaticMeshComponent_286#9,Fern,0,-5964.087259217673,-9368.04840785866,491.63944812749924,21.22411852749923
+InstancedStaticMeshComponent_11#5,InstancedStaticMeshComponent_286#10,Fern,0,-5719.073156184833,-8753.338601560885,450.07529090139303,19.059322401393047
+InstancedStaticMeshComponent_11#7,InstancedStaticMeshComponent_275#19,BirdFern,0,-5602.673339193139,-8615.80496510725,416.0922756678662,12.211041167866199

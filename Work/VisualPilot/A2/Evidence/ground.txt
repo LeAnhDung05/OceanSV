@@ -1,0 +1,17 @@
+B2 bottom 40 min -130.614 max -66.648 max of minima -69.007 fully >1 cm 0 fully below 40
+B2 ridge1 40 min -9.332 max 28.512 max of minima 22.208 fully >1 cm 39 fully below 1
+B2 ridge2 40 min 3.172 max 55.178 max of minima 51.207 fully >1 cm 40 fully below 0
+B2 root_tip 60 min -72.26 max -25.587 max of minima -25.691 fully >1 cm 0 fully below 60
+B2 slab 27 min -38.242 max 26.334 max of minima -21.159 fully >1 cm 0 fully below 0
+B4 bottom 40 min -132.184 max -59.137 max of minima -62.503 fully >1 cm 0 fully below 40
+B4 leaf 494 min -0.15 max 2.363 max of minima 0.667 fully >1 cm 0 fully below 0
+B4 ridge1 40 min 0.575 max 38.161 max of minima 31.993 fully >1 cm 38 fully below 0
+B4 ridge2 40 min 13.078 max 53.608 max of minima 50.866 fully >1 cm 40 fully below 0
+B4 root_tip 60 min -73.83 max -16.348 max of minima -16.533 fully >1 cm 0 fully below 60
+B4 slab 27 min -38.242 max 26.334 max of minima -21.159 fully >1 cm 0 fully below 0
+seed bottom 40 min -132.184 max -59.137 max of minima -62.503 fully >1 cm 0 fully below 40
+seed leaf 520 min -0.172 max 2.386 max of minima 0.65 fully >1 cm 0 fully below 0
+seed ridge1 40 min 0.575 max 38.161 max of minima 31.993 fully >1 cm 38 fully below 0
+seed ridge2 40 min 13.078 max 53.608 max of minima 50.866 fully >1 cm 40 fully below 0
+seed root_tip 60 min -73.83 max -16.348 max of minima -16.533 fully >1 cm 0 fully below 60
+seed slab 21 min -32.351 max 20.316 max of minima -19.508 fully >1 cm 0 fully below 0

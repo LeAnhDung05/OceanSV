@@ -1,0 +1,2 @@
+Clip0 frames 240, zero-change pairs 0 largest mean luma change 29.881 at frame 220
+Clip frames 240, zero-change pairs 0 largest mean luma change 40.281 at frame 215

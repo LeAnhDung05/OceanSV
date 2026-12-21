@@ -1,0 +1,62 @@
+{
+  "FineGrass": {
+    "verts": 1844,
+    "tris": 2112,
+    "kinds": [
+      11
+    ],
+    "base_radius_cm": 13.46,
+    "canopy_radius_cm": 20.34,
+    "height_cm": 26.71,
+    "buried_z_min_cm": -5.9,
+    "root_wind_max_at_z_le_0": 0.0,
+    "max_wind_weight": 0.168,
+    "wind_sway_extra_cm": 5.5,
+    "recommended_rock_clearance_cm": 25.8
+  },
+  "Sedge": {
+    "verts": 1924,
+    "tris": 2464,
+    "kinds": [
+      11
+    ],
+    "base_radius_cm": 15.0,
+    "canopy_radius_cm": 33.01,
+    "height_cm": 34.86,
+    "buried_z_min_cm": -6.26,
+    "root_wind_max_at_z_le_0": 0.0,
+    "max_wind_weight": 0.201,
+    "wind_sway_extra_cm": 5.9,
+    "recommended_rock_clearance_cm": 38.9
+  },
+  "ShadeGrass": {
+    "verts": 1656,
+    "tris": 2448,
+    "kinds": [
+      11
+    ],
+    "base_radius_cm": 16.24,
+    "canopy_radius_cm": 26.95,
+    "height_cm": 28.21,
+    "buried_z_min_cm": -6.0,
+    "root_wind_max_at_z_le_0": 0.0,
+    "max_wind_weight": 0.163,
+    "wind_sway_extra_cm": 5.6,
+    "recommended_rock_clearance_cm": 32.6
+  },
+  "Grass": {
+    "verts": 1944,
+    "tris": 2236,
+    "kinds": [
+      11
+    ],
+    "base_radius_cm": 13.07,
+    "canopy_radius_cm": 26.45,
+    "height_cm": 49.26,
+    "buried_z_min_cm": -6.14,
+    "root_wind_max_at_z_le_0": 0.0,
+    "max_wind_weight": 0.231,
+    "wind_sway_extra_cm": 6.7,
+    "recommended_rock_clearance_cm": 33.2
+  }
+}
