@@ -121,8 +121,9 @@ bool Game::load(const uint8_t* data,size_t length)
     {
         Item kind=Item(in.number(Raft));
         if(!isBuilding(kind)) return false;
-        g.buildings.push_back({kind,{in.real(-limit,limit),in.real(-limit,limit)},in.real(-32,32)});
+        g.buildings.push_back({kind,{in.real(-limit,limit),in.real(-limit,limit)},in.real(-32,32),uint32_t(i+1)});
     }
+    g.nextStructureId=uint32_t(count+1);
     if(g.boat>=count || g.bed>=count) return false;
     if(g.boat>=0 && (g.buildings[g.boat].kind!=Raft || (g.buildings[g.boat].pos-g.pos).len()>.01)) return false;
     if(g.bed>=0 && g.buildings[g.bed].kind!=Hut) return false;

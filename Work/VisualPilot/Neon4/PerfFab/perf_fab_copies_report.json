@@ -1,0 +1,1263 @@
+{
+  "dest_root": "/Game/OceanFabPerfTest",
+  "toggles": {
+    "T5_OPENWORLD_FOLIAGE": true,
+    "T5_SPRUCE_MATS": true,
+    "T5_SOULCAVE_PDO": true,
+    "T5_BEECH_SEASONS": true,
+    "T5_MWAM_ROCKS": true,
+    "T5_ROCKENV_ONESIDED": true,
+    "T6_GRASS_LODS": true,
+    "T6_HEAVY_FOLIAGE_LODS": true,
+    "T6_HEAVY_ROCK_LODS": true,
+    "T6_NANITE_SOLID_ROCKS": false
+  },
+  "t5_materials": [
+    {
+      "id": "T5.1_OpenWorldFoliage",
+      "src": "/Game/PN_OpenWorldFoliage/Materials/MI_OpenWorldFoliage",
+      "dst": "/Game/OceanFabPerfTest/Materials/MI_Perf_OpenWorldFoliage",
+      "dst_lod_static": "/Game/OceanFabPerfTest/Materials/MI_Perf_OpenWorldFoliage_Static",
+      "reconnected_simple_grass_wind": false,
+      "orig_wpo_node": "MaterialExpressionAdd_0"
+    },
+    {
+      "id": "T5.2_Spruce_half_02",
+      "parent_copy": "/Game/OceanFabPerfTest/Materials/MI_Perf_Spruce_half_02_MA",
+      "switches": [
+        {
+          "param": "Level 1 Bending",
+          "found": true,
+          "before": false,
+          "after": false
+        },
+        {
+          "param": "Level 2 Bending",
+          "found": true,
+          "before": false,
+          "after": false
+        },
+        {
+          "param": "Level 3 Bending",
+          "found": true,
+          "before": false,
+          "after": false
+        }
+      ],
+      "trunk_opaque_onesided": true
+    },
+    {
+      "id": "T5.2_Spruce_full_02",
+      "parent_copy": "/Game/OceanFabPerfTest/Materials/MI_Perf_Spruce_full_02_MA",
+      "switches": [
+        {
+          "param": "Level 1 Bending",
+          "found": true,
+          "before": false,
+          "after": false
+        },
+        {
+          "param": "Level 2 Bending",
+          "found": true,
+          "before": true,
+          "after": false
+        },
+        {
+          "param": "Level 3 Bending",
+          "found": true,
+          "before": true,
+          "after": false
+        }
+      ],
+      "trunk_opaque_onesided": true
+    },
+    {
+      "id": "T5.2_Spruce_small_06",
+      "parent_copy": "/Game/OceanFabPerfTest/Materials/MI_Perf_Spruce_small_06_MA",
+      "switches": [
+        {
+          "param": "Level 1 Bending",
+          "found": true,
+          "before": true,
+          "after": false
+        },
+        {
+          "param": "Level 2 Bending",
+          "found": true,
+          "before": true,
+          "after": false
+        },
+        {
+          "param": "Level 3 Bending",
+          "found": true,
+          "before": true,
+          "after": false
+        }
+      ],
+      "trunk_opaque_onesided": true
+    },
+    {
+      "id": "T5.3_SoulCave_Cave_LeafPiles",
+      "src": "/Game/SoulCave/Environment/Materials/Foliage/M_Cave_LeafPiles",
+      "dst": "/Game/OceanFabPerfTest/Materials/M_Perf_Cave_LeafPiles",
+      "pdo_was_connected": false
+    },
+    {
+      "id": "T5.3_SoulCave_Soul_Plants",
+      "src": "/Game/SoulCave/Environment/Materials/Nature/M_Soul_Plants",
+      "dst": "/Game/OceanFabPerfTest/Materials/M_Perf_Soul_Plants",
+      "pdo_was_connected": false
+    },
+    {
+      "id": "T5.4_EuropeanBeech_TwoSided",
+      "src": "/Game/EuropeanBeech/Materials/Simplewind/MI_EuropeanBeech_TwoSided",
+      "dst": "/Game/OceanFabPerfTest/Materials/MI_Perf_EuropeanBeech_TwoSided",
+      "switch": {
+        "param": "Seasons",
+        "found": true,
+        "before": true,
+        "after": false
+      }
+    },
+    {
+      "id": "T5.5_MWAM_CoverRocks",
+      "src": "/Game/MWLandscapeAutoMaterial/Materials/Cover/MTL_MWAM_CoverRocks",
+      "dst": "/Game/OceanFabPerfTest/Materials/MI_Perf_MWAM_CoverRocks",
+      "wind_switch": {
+        "param": "_UseWind",
+        "found": false,
+        "before": null,
+        "after": null
+      }
+    },
+    {
+      "id": "T5.6_RockEnv_MI_Rock_1",
+      "src": "/Game/RockEnv_Pack/Instancials/Rock/MI_Rock_1",
+      "dst": "/Game/OceanFabPerfTest/Materials/MI_Perf_MI_Rock_1"
+    },
+    {
+      "id": "T5.6_RockEnv_MI_Rock_2",
+      "src": "/Game/RockEnv_Pack/Instancials/Rock/MI_Rock_2",
+      "dst": "/Game/OceanFabPerfTest/Materials/MI_Perf_MI_Rock_2"
+    }
+  ],
+  "t6_meshes": [
+    {
+      "species": "Grass",
+      "tier": "T6_Grass",
+      "src": "/Game/PN_OpenWorldFoliage/Meshes/openWorld_grass_01_01_01",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Grass",
+      "mat_remaps": 2,
+      "before_lods": 4,
+      "before_verts": [
+        258,
+        192,
+        192,
+        192
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        258,
+        192,
+        192,
+        192
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "GrassA",
+      "tier": "T6_Grass",
+      "src": "/Game/PN_OpenWorldFoliage/Meshes/openWorld_grass_01_01_02",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_GrassA",
+      "mat_remaps": 2,
+      "before_lods": 4,
+      "before_verts": [
+        120,
+        120,
+        120,
+        120
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        120,
+        120,
+        120,
+        120
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "BentGrass1",
+      "tier": "T6_Grass",
+      "src": "/Game/PN_OpenWorldFoliage/Meshes/openWorld_grass_01_01_03",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_BentGrass1",
+      "mat_remaps": 2,
+      "before_lods": 4,
+      "before_verts": [
+        177,
+        177,
+        177,
+        177
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        177,
+        177,
+        177,
+        177
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "Sedge",
+      "tier": "T6_Grass",
+      "src": "/Game/PN_OpenWorldFoliage/Meshes/openWorld_grass_01_02_04",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Sedge",
+      "mat_remaps": 2,
+      "before_lods": 4,
+      "before_verts": [
+        279,
+        192,
+        192,
+        192
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        279,
+        192,
+        192,
+        192
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "BentGrass0",
+      "tier": "T6_Grass",
+      "src": "/Game/PN_OpenWorldFoliage/Meshes/openWorld_grass_01_03_04",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_BentGrass0",
+      "mat_remaps": 2,
+      "before_lods": 4,
+      "before_verts": [
+        258,
+        192,
+        192,
+        192
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        258,
+        192,
+        192,
+        192
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "GrassB",
+      "tier": "T6_Grass",
+      "src": "/Game/PN_OpenWorldFoliage/Meshes/openWorld_grass_02_01_01",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_GrassB",
+      "mat_remaps": 2,
+      "before_lods": 4,
+      "before_verts": [
+        233,
+        149,
+        126,
+        126
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        233,
+        149,
+        126,
+        126
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "FineGrass",
+      "tier": "T6_Grass",
+      "src": "/Game/PN_OpenWorldFoliage/Meshes/openWorld_grass_02_01_04",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_FineGrass",
+      "mat_remaps": 2,
+      "before_lods": 4,
+      "before_verts": [
+        358,
+        216,
+        126,
+        126
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        358,
+        216,
+        126,
+        126
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "GrassC",
+      "tier": "T6_Grass",
+      "src": "/Game/PN_OpenWorldFoliage/Meshes/openWorld_grass_02_02_01",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_GrassC",
+      "mat_remaps": 2,
+      "before_lods": 4,
+      "before_verts": [
+        194,
+        124,
+        124,
+        124
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        194,
+        124,
+        124,
+        124
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "BentGrass3",
+      "tier": "T6_Grass",
+      "src": "/Game/PN_OpenWorldFoliage/Meshes/openWorld_grass_02_02_04",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_BentGrass3",
+      "mat_remaps": 2,
+      "before_lods": 4,
+      "before_verts": [
+        385,
+        231,
+        126,
+        126
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        385,
+        231,
+        126,
+        126
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "ShadeGrass",
+      "tier": "T6_Grass",
+      "src": "/Game/PN_OpenWorldFoliage/Meshes/openWorld_grass_02_03_03",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_ShadeGrass",
+      "mat_remaps": 2,
+      "before_lods": 4,
+      "before_verts": [
+        226,
+        140,
+        126,
+        126
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        226,
+        140,
+        126,
+        126
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "BentGrass2",
+      "tier": "T6_Grass",
+      "src": "/Game/PN_OpenWorldFoliage/Meshes/openWorld_grass_02_03_04",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_BentGrass2",
+      "mat_remaps": 2,
+      "before_lods": 4,
+      "before_verts": [
+        397,
+        245,
+        128,
+        128
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        397,
+        245,
+        128,
+        128
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "SunDaisy",
+      "tier": "T6_Grass",
+      "src": "/Game/PN_OpenWorldFoliage/Meshes/openWorld_flower_01_01",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_SunDaisy",
+      "mat_remaps": 2,
+      "before_lods": 4,
+      "before_verts": [
+        117,
+        94,
+        94,
+        94
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        117,
+        94,
+        94,
+        94
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "Blossom2",
+      "tier": "T6_Grass",
+      "src": "/Game/PN_OpenWorldFoliage/Meshes/openWorld_flower_02_01",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Blossom2",
+      "mat_remaps": 2,
+      "before_lods": 4,
+      "before_verts": [
+        27,
+        27,
+        27,
+        27
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        27,
+        27,
+        27,
+        27
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "Blossom3",
+      "tier": "T6_Grass",
+      "src": "/Game/PN_OpenWorldFoliage/Meshes/openWorld_flower_03_01",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Blossom3",
+      "mat_remaps": 2,
+      "before_lods": 4,
+      "before_verts": [
+        27,
+        27,
+        27,
+        27
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        27,
+        27,
+        27,
+        27
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "Blossom4",
+      "tier": "T6_Grass",
+      "src": "/Game/PN_OpenWorldFoliage/Meshes/openWorld_flower_04_01",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Blossom4",
+      "mat_remaps": 2,
+      "before_lods": 4,
+      "before_verts": [
+        27,
+        27,
+        27,
+        27
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        27,
+        27,
+        27,
+        27
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "Blossom5",
+      "tier": "T6_Grass",
+      "src": "/Game/PN_OpenWorldFoliage/Meshes/openWorld_flower_05_01",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Blossom5",
+      "mat_remaps": 2,
+      "before_lods": 4,
+      "before_verts": [
+        63,
+        63,
+        63,
+        63
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        63,
+        63,
+        63,
+        63
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "Blossom6",
+      "tier": "T6_Grass",
+      "src": "/Game/PN_OpenWorldFoliage/Meshes/openWorld_flower_06_01",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Blossom6",
+      "mat_remaps": 2,
+      "before_lods": 4,
+      "before_verts": [
+        27,
+        27,
+        27,
+        27
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        27,
+        27,
+        27,
+        27
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "Spire",
+      "tier": "T6_HeavyFoliage",
+      "src": "/Game/PN_interactiveSpruceForest/Meshes/half/high/spruce_half_02",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Spire",
+      "mat_remaps": 3,
+      "before_lods": 5,
+      "before_verts": [
+        23660,
+        13454,
+        8437,
+        4762,
+        6
+      ],
+      "after_lods": 5,
+      "after_verts": [
+        23660,
+        13454,
+        8437,
+        4762,
+        6
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "Spruce",
+      "tier": "T6_HeavyFoliage",
+      "src": "/Game/PN_interactiveSpruceForest/Meshes/full/high/spruce_full_02",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Spruce",
+      "mat_remaps": 3,
+      "before_lods": 5,
+      "before_verts": [
+        25768,
+        16051,
+        8039,
+        5667,
+        6
+      ],
+      "after_lods": 5,
+      "after_verts": [
+        25768,
+        16051,
+        8039,
+        5667,
+        6
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "SpruceYoung",
+      "tier": "T6_HeavyFoliage",
+      "src": "/Game/PN_interactiveSpruceForest/Meshes/small/spruce_small_06",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_SpruceYoung",
+      "mat_remaps": 3,
+      "before_lods": 4,
+      "before_verts": [
+        5427,
+        3255,
+        2145,
+        1483
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        5427,
+        3255,
+        2145,
+        1483
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "LitterBed",
+      "tier": "T6_HeavyFoliage",
+      "src": "/Game/KiteDemo/Environments/Foliage/Leaves/SM_DeadLeaves_Flat",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_LitterBed",
+      "mat_remaps": 0,
+      "before_lods": 3,
+      "before_verts": [
+        3192,
+        1785,
+        338
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        3192,
+        1793,
+        901,
+        474
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "YoungBamboo",
+      "tier": "T6_HeavyFoliage",
+      "src": "/Game/OceanFab/Meshes/SM_OSV_GiantBamboo",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_YoungBamboo",
+      "mat_remaps": 0,
+      "before_lods": 4,
+      "before_verts": [
+        43492,
+        24339,
+        13907,
+        7561
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        43492,
+        24339,
+        13907,
+        7561
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "MoorFern",
+      "tier": "T6_HeavyFoliage",
+      "src": "/Game/KiteDemo/Environments/Foliage/Ferns/SM_Fern_02",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_MoorFern",
+      "mat_remaps": 0,
+      "before_lods": 3,
+      "before_verts": [
+        1836,
+        828,
+        346
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        1836,
+        912,
+        427,
+        202
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "ForestFern",
+      "tier": "T6_HeavyFoliage",
+      "src": "/Game/SoulCave/Environment/Meshes/Nature/SM_S_Soul_Plants_Fern",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_ForestFern",
+      "mat_remaps": 1,
+      "before_lods": 1,
+      "before_verts": [
+        240
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        240,
+        139,
+        88,
+        88
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "FanFern",
+      "tier": "T6_HeavyFoliage",
+      "src": "/Game/SoulCave/Environment/Meshes/Nature/SM_S_Soul_Plants_Fern2",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_FanFern",
+      "mat_remaps": 1,
+      "before_lods": 1,
+      "before_verts": [
+        136
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        309,
+        176,
+        101,
+        94
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "Loam",
+      "tier": "T6_HeavyFoliage",
+      "src": "/Game/SoulCave/Environment/Meshes/Nature/SM_Cave_Leaf_Pile01",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Loam",
+      "mat_remaps": 1,
+      "before_lods": 1,
+      "before_verts": [
+        118
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        285,
+        206,
+        118,
+        118
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "Fern",
+      "tier": "T6_HeavyFoliage",
+      "src": "/Game/OceanFab/Meshes/SM_OSV_Bracken",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Fern",
+      "mat_remaps": 0,
+      "before_lods": 4,
+      "before_verts": [
+        12232,
+        5244,
+        1852,
+        778
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        12232,
+        5244,
+        1852,
+        778
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "RidgeFace",
+      "tier": "T6_SolidRock",
+      "src": "/Game/KiteDemo/Environments/Cliffs/Cliff01/SM_Cliff01",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_RidgeFace",
+      "mat_remaps": 0,
+      "before_lods": 4,
+      "before_verts": [
+        14771,
+        3755,
+        959,
+        771
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        14771,
+        3755,
+        959,
+        771
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "GraniteMass",
+      "tier": "T6_SolidRock",
+      "src": "/Game/KiteDemo/Environments/Rocks/Mountain_RockFace_002/SM_MountainRock_Closed",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_GraniteMass",
+      "mat_remaps": 0,
+      "before_lods": 4,
+      "before_verts": [
+        8193,
+        2467,
+        627,
+        402
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        8193,
+        2467,
+        627,
+        402
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "Shoal",
+      "tier": "T6_SolidRock",
+      "src": "/Game/SoulCave/Environment/Meshes/Merged/SM_RiverRocksBIG4",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Shoal",
+      "mat_remaps": 0,
+      "before_lods": 1,
+      "before_verts": [
+        3474
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        3474,
+        1982,
+        937,
+        450
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "Column",
+      "tier": "T6_SolidRock",
+      "src": "/Game/SoulCave/Environment/Meshes/Building/SM_Cave_Rock_Pillar03b",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Column",
+      "mat_remaps": 0,
+      "before_lods": 1,
+      "before_verts": [
+        1141
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        1742,
+        918,
+        461,
+        234
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "Buttress",
+      "tier": "T6_SolidRock",
+      "src": "/Game/SoulCave/Environment/Meshes/Nature/SM_Cave_Roots01",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Buttress",
+      "mat_remaps": 0,
+      "before_lods": 1,
+      "before_verts": [
+        964
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        1429,
+        760,
+        351,
+        159
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "Cavern",
+      "tier": "T6_SolidRock",
+      "src": "/Game/SoulCave/Environment/Meshes/Rocks/SM_Cave_Rock_Large02",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Cavern",
+      "mat_remaps": 0,
+      "before_lods": 1,
+      "before_verts": [
+        652
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        1048,
+        501,
+        219,
+        89
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "Ledge",
+      "tier": "T6_SolidRock",
+      "src": "/Game/SoulCave/Environment/Meshes/Rocks/SM_Cave_Rock_Flat01",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Ledge",
+      "mat_remaps": 0,
+      "before_lods": 1,
+      "before_verts": [
+        207
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        327,
+        161,
+        74,
+        48
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "Crag",
+      "tier": "T6_SolidRock",
+      "src": "/Game/RockEnv_Pack/Meshes/Rocks/SM_Rock_6",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Crag",
+      "mat_remaps": 1,
+      "before_lods": 4,
+      "before_verts": [
+        714,
+        461,
+        259,
+        152
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        714,
+        461,
+        259,
+        152
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "MossSlab",
+      "tier": "T6_SolidRock",
+      "src": "/Game/RockEnv_Pack/Meshes/Rocks/SM_Rock_31",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_MossSlab",
+      "mat_remaps": 1,
+      "before_lods": 4,
+      "before_verts": [
+        448,
+        303,
+        189,
+        104
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        448,
+        303,
+        189,
+        104
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "Boulder",
+      "tier": "T6_SolidRock",
+      "src": "/Game/RockEnv_Pack/Meshes/Rocks/SM_Rock_12",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Boulder",
+      "mat_remaps": 1,
+      "before_lods": 4,
+      "before_verts": [
+        531,
+        364,
+        204,
+        117
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        531,
+        364,
+        204,
+        117
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "StoneB",
+      "tier": "T6_SolidRock",
+      "src": "/Game/RockEnv_Pack/Meshes/Rocks/SM_Rock_11",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_StoneB",
+      "mat_remaps": 1,
+      "before_lods": 4,
+      "before_verts": [
+        536,
+        367,
+        207,
+        114
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        536,
+        367,
+        207,
+        114
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "StoneC",
+      "tier": "T6_SolidRock",
+      "src": "/Game/RockEnv_Pack/Meshes/Jungle_Rocks/SM_Jungle_Rock_6",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_StoneC",
+      "mat_remaps": 1,
+      "before_lods": 4,
+      "before_verts": [
+        379,
+        252,
+        140,
+        128
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        379,
+        252,
+        140,
+        128
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "StoneD",
+      "tier": "T6_SolidRock",
+      "src": "/Game/RockEnv_Pack/Meshes/Rocks/SM_Rock_13",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_StoneD",
+      "mat_remaps": 1,
+      "before_lods": 4,
+      "before_verts": [
+        522,
+        360,
+        211,
+        113
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        522,
+        360,
+        211,
+        113
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "Cliff",
+      "tier": "T6_SolidRock",
+      "src": "/Game/RockEnv_Pack/Meshes/Cliff_Rocks/SM_Cliff_Rock_4",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Cliff",
+      "mat_remaps": 1,
+      "before_lods": 4,
+      "before_verts": [
+        1215,
+        766,
+        433,
+        223
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        1215,
+        766,
+        433,
+        223
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "ShoreRock",
+      "tier": "T6_SolidRock",
+      "src": "/Game/RockEnv_Pack/Meshes/Cliff_Rocks/SM_Cliff_Rock_8",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_ShoreRock",
+      "mat_remaps": 1,
+      "before_lods": 4,
+      "before_verts": [
+        2193,
+        1248,
+        660,
+        363
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        2193,
+        1248,
+        660,
+        363
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "Bastion",
+      "tier": "T6_SolidRock",
+      "src": "/Game/RockEnv_Pack/Meshes/Cliff_Rocks/SM_Cliff_Rock_7",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Bastion",
+      "mat_remaps": 1,
+      "before_lods": 4,
+      "before_verts": [
+        2498,
+        1420,
+        748,
+        392
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        2498,
+        1420,
+        748,
+        392
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "ReefShelf",
+      "tier": "T6_SolidRock",
+      "src": "/Game/RockEnv_Pack/Meshes/Cliff_Rocks/SM_Cliff_Rock_9",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_ReefShelf",
+      "mat_remaps": 1,
+      "before_lods": 4,
+      "before_verts": [
+        3407,
+        2041,
+        1164,
+        614
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        3407,
+        2041,
+        1164,
+        614
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "Fin",
+      "tier": "T6_SolidRock",
+      "src": "/Game/RockEnv_Pack/Meshes/Cliff_Rocks/SM_Cliff_Rock_6",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Fin",
+      "mat_remaps": 1,
+      "before_lods": 4,
+      "before_verts": [
+        1040,
+        620,
+        348,
+        185
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        1040,
+        620,
+        348,
+        185
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "Karst",
+      "tier": "T6_SolidRock",
+      "src": "/Game/RockEnv_Pack/Meshes/Jungle_Rocks/SM_Jungle_Rock_4",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Karst",
+      "mat_remaps": 1,
+      "before_lods": 4,
+      "before_verts": [
+        1187,
+        779,
+        380,
+        192
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        1187,
+        779,
+        380,
+        192
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "Stack",
+      "tier": "T6_SolidRock",
+      "src": "/Game/RockEnv_Pack/Meshes/Jungle_Rocks/SM_Jungle_Rock_3",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Stack",
+      "mat_remaps": 1,
+      "before_lods": 4,
+      "before_verts": [
+        877,
+        558,
+        283,
+        136
+      ],
+      "after_lods": 4,
+      "after_verts": [
+        877,
+        558,
+        283,
+        136
+      ],
+      "nanite_enabled": false
+    },
+    {
+      "species": "StonyBeach",
+      "tier": "T5_RematOnly",
+      "src": "/Game/MWLandscapeAutoMaterial/Meshes/Cover/SM_MWAM_StoneA",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_StonyBeach",
+      "mat_remaps": 1
+    },
+    {
+      "species": "TideRock",
+      "tier": "T5_RematOnly",
+      "src": "/Game/MWLandscapeAutoMaterial/Meshes/Cover/SM_MWAM_StoneC",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_TideRock",
+      "mat_remaps": 1
+    },
+    {
+      "species": "Beech",
+      "tier": "T5_RematOnly",
+      "src": "/Game/EuropeanBeech/Geometry/SimpleWind/SM_EuropeanBeech_Forest_03",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Beech",
+      "mat_remaps": 1
+    },
+    {
+      "species": "BeechYoung",
+      "tier": "T5_RematOnly",
+      "src": "/Game/EuropeanBeech/Geometry/SimpleWind/SM_EuropeanBeech_Forest_07",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_BeechYoung",
+      "mat_remaps": 1
+    },
+    {
+      "species": "BeechSmall",
+      "tier": "T5_RematOnly",
+      "src": "/Game/EuropeanBeech/Geometry/SimpleWind/SM_EuropeanBeech_Forest_08",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_BeechSmall",
+      "mat_remaps": 1
+    },
+    {
+      "species": "Sapling",
+      "tier": "T5_RematOnly",
+      "src": "/Game/EuropeanBeech/Geometry/SimpleWind/SM_EuropeanBeech_Sapling_02",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Sapling",
+      "mat_remaps": 1
+    },
+    {
+      "species": "Seedling",
+      "tier": "T5_RematOnly",
+      "src": "/Game/EuropeanBeech/Geometry/SimpleWind/SM_EuropeanBeech_Seedling_02",
+      "dst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Seedling",
+      "mat_remaps": 1
+    }
+  ],
+  "mesh_redirects": {
+    "Grass": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Grass",
+    "GrassA": "/Game/OceanFabPerfTest/Meshes/SM_Perf_GrassA",
+    "BentGrass1": "/Game/OceanFabPerfTest/Meshes/SM_Perf_BentGrass1",
+    "Sedge": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Sedge",
+    "BentGrass0": "/Game/OceanFabPerfTest/Meshes/SM_Perf_BentGrass0",
+    "GrassB": "/Game/OceanFabPerfTest/Meshes/SM_Perf_GrassB",
+    "FineGrass": "/Game/OceanFabPerfTest/Meshes/SM_Perf_FineGrass",
+    "GrassC": "/Game/OceanFabPerfTest/Meshes/SM_Perf_GrassC",
+    "BentGrass3": "/Game/OceanFabPerfTest/Meshes/SM_Perf_BentGrass3",
+    "ShadeGrass": "/Game/OceanFabPerfTest/Meshes/SM_Perf_ShadeGrass",
+    "BentGrass2": "/Game/OceanFabPerfTest/Meshes/SM_Perf_BentGrass2",
+    "SunDaisy": "/Game/OceanFabPerfTest/Meshes/SM_Perf_SunDaisy",
+    "Blossom2": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Blossom2",
+    "Blossom3": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Blossom3",
+    "Blossom4": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Blossom4",
+    "Blossom5": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Blossom5",
+    "Blossom6": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Blossom6",
+    "Spire": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Spire",
+    "Spruce": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Spruce",
+    "SpruceYoung": "/Game/OceanFabPerfTest/Meshes/SM_Perf_SpruceYoung",
+    "LitterBed": "/Game/OceanFabPerfTest/Meshes/SM_Perf_LitterBed",
+    "YoungBamboo": "/Game/OceanFabPerfTest/Meshes/SM_Perf_YoungBamboo",
+    "MoorFern": "/Game/OceanFabPerfTest/Meshes/SM_Perf_MoorFern",
+    "ForestFern": "/Game/OceanFabPerfTest/Meshes/SM_Perf_ForestFern",
+    "FanFern": "/Game/OceanFabPerfTest/Meshes/SM_Perf_FanFern",
+    "Loam": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Loam",
+    "Fern": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Fern",
+    "RidgeFace": "/Game/OceanFabPerfTest/Meshes/SM_Perf_RidgeFace",
+    "GraniteMass": "/Game/OceanFabPerfTest/Meshes/SM_Perf_GraniteMass",
+    "Shoal": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Shoal",
+    "Column": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Column",
+    "Buttress": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Buttress",
+    "Cavern": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Cavern",
+    "Ledge": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Ledge",
+    "Crag": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Crag",
+    "MossSlab": "/Game/OceanFabPerfTest/Meshes/SM_Perf_MossSlab",
+    "Boulder": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Boulder",
+    "StoneB": "/Game/OceanFabPerfTest/Meshes/SM_Perf_StoneB",
+    "StoneC": "/Game/OceanFabPerfTest/Meshes/SM_Perf_StoneC",
+    "StoneD": "/Game/OceanFabPerfTest/Meshes/SM_Perf_StoneD",
+    "Cliff": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Cliff",
+    "ShoreRock": "/Game/OceanFabPerfTest/Meshes/SM_Perf_ShoreRock",
+    "Bastion": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Bastion",
+    "ReefShelf": "/Game/OceanFabPerfTest/Meshes/SM_Perf_ReefShelf",
+    "Fin": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Fin",
+    "Karst": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Karst",
+    "Stack": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Stack",
+    "StonyBeach": "/Game/OceanFabPerfTest/Meshes/SM_Perf_StonyBeach",
+    "TideRock": "/Game/OceanFabPerfTest/Meshes/SM_Perf_TideRock",
+    "Beech": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Beech",
+    "BeechYoung": "/Game/OceanFabPerfTest/Meshes/SM_Perf_BeechYoung",
+    "BeechSmall": "/Game/OceanFabPerfTest/Meshes/SM_Perf_BeechSmall",
+    "Sapling": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Sapling",
+    "Seedling": "/Game/OceanFabPerfTest/Meshes/SM_Perf_Seedling"
+  }
+}

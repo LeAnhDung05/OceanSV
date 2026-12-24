@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ocean Survival · So sánh cảnh quan</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;background:#0c1a1c;color:#f5f5ed;font:16px/1.45 "Segoe UI",sans-serif}
+main {max-width:1340px;margin:auto;padding:clamp(12px,3vw,30px)}
+header,nav,footer {display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header,footer {justify-content:space-between}
+h1 {font-size:clamp(23px,3vw,32px);letter-spacing:-.6px;margin:0}
+p {margin:0;color:#b3ccc5}
+nav {margin:20px 0}
+button {cursor:pointer;font:inherit;color:#eff6ed;padding:7px 15px;border:1px solid #426360;border-radius:20px;background:transparent}
+button:hover {border-color:#c3f4dd}
+button[aria-pressed=true] {background:#beefd2;color:#082d26}
+figure {position:relative;margin:0;aspect-ratio:16/9;overflow:hidden;border-radius:9px;--pos:50%;background:#182e2e}
+img {position:absolute;width:100%;height:100%;inset:0}
+#before {clip-path:inset(0 calc(100% - var(--pos)) 0 0)}
+b {position:absolute;top:12px;left:12px;background:#07130acc;padding:5px 12px;border-radius:6px;font-size:14px;font-weight:600}
+b:last-of-type {left:auto;right:12px}
+i {position:absolute;width:2px;height:100%;top:0;background:white;left:var(--pos);transform:translateX(-50%);box-shadow:0 0 6px #0009}
+i:before {content:'↔';display:grid;place-items:center;position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:42px;height:42px;background:#f4faf4;color:#112626;border-radius:50%;font:26px sans-serif}
+input {position:absolute;inset:0;opacity:0;margin:0;cursor:ew-resize;width:100%;height:100%;touch-action:pan-y}
+figure:focus-within {outline:2px solid #beefd2;outline-offset:3px}
+footer {margin-top:15px;font-size:14px}
+</style>
+<main>
+<header><h1>Ocean Survival · Cảnh quan</h1><p>UE 5.9 &nbsp; / &nbsp; Win64 &nbsp; / &nbsp; 1280 × 720</p></header>
+<nav aria-label="Góc nhìn"></nav>
+<figure>
+<img id="after" alt="Cảnh sau khi thay model">
+<img id="before" alt="Cảnh trước khi thay model">
+<b>Gốc</b><b>Fab</b><i></i>
+<input type="range" min="0" max="100" value="50" aria-label="Tỉ lệ ảnh gốc">
+</figure>
+<footer><p>Kéo vạch chia hoặc dùng phím ← → để so sánh.</p><p>Hai ảnh chụp trong game ở cùng vị trí và thời điểm mô phỏng.</p></footer>
+</main>
+<script>
+const views={BoSuoi:'Thác Mây',RungTre:'Rừng tre',ThamCo:'Lối mòn',ToanCanh:'Toàn đảo',BaiBien:'Ngoài khơi',VachDa:'Hoàng hôn'};
+const nav=document.querySelector('nav'), frame=document.querySelector('figure'), slider=document.querySelector('input');
+for(const [key,title] of Object.entries(views)){
+  const b=document.createElement('button');
+  b.textContent=title;
+  b.onclick=()=>{
+    for(const item of nav.children) item.setAttribute('aria-pressed', String(item===b));
+    document.getElementById('before').src='Goc/'+key+'.png';
+    document.getElementById('after').src=key+'.png';
+    frame.setAttribute('aria-label',title);
+  };
+  nav.append(b);
+}
+nav.firstElementChild.click();
+slider.oninput=()=>frame.style.setProperty('--pos',slider.value+'%');
+</script>
+</html>

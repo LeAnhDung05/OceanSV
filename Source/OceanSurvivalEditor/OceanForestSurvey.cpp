@@ -203,7 +203,7 @@ bool Install(UPCGGraph* G)
 // Independent test in each rock's local space. A segment that enters a box
 // must come within half a sample step of it at one of the two neighbouring
 // samples, even when the motion is along the diagonal of the box.
-bool HitsRock(const FTransform& T,double Height,const FPoints& Boxes)
+bool HitsRock(const FTransform& T,double TrunkHeight,const FPoints& Boxes)
 {
     constexpr double Step=6.;
     for (const auto& B : Boxes)
@@ -211,9 +211,9 @@ bool HitsRock(const FTransform& T,double Height,const FPoints& Boxes)
         const FVector P=B.Value.Rotation.UnrotateVector(T.GetLocation()-B.Key);
         const FVector D=B.Value.Rotation.UnrotateVector(T.GetUnitAxis(EAxis::Z));
         const FBox Box(B.Value.Min,B.Value.Extent);
-        if (Box.ComputeSquaredDistanceToPoint(P)>FMath::Square(Height+180.)) continue;
+        if (Box.ComputeSquaredDistanceToPoint(P)>FMath::Square(TrunkHeight+180.)) continue;
         const double Scale=T.GetScale3D().Z;
-        for (double Z=-85.*Scale; Z<Height+Step; Z+=Step)
+        for (double Z=-85.*Scale; Z<TrunkHeight+Step; Z+=Step)
         {
             const double Flex=FMath::Clamp((Z+Step)/Scale*.00071*1.33,0.,1.66);
             const double Radius=9.+100.*Flex+Step*.5;

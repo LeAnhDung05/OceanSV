@@ -16,6 +16,36 @@ static double oval(V p,double x,double y,double rx,double ry,double shear=0.)
     double u=p.x-x,v=p.y-y-shear*u;
     return (1.-std::sqrt(u*u/(rx*rx)+v*v/(ry*ry)))*std::min(rx,ry);
 }
+// Analytical hydraulic & thermal erosion sculpting applied to elevated mountain massifs:
+// rounds sharp conical needles into weathered shoulders, carves meandering radial drainage
+// gullies between protruding bedrock ribs, and adds concave talus aprons at the foot-slopes.
+// Zero effect below minElev so beaches, camp, creek mouth, trails and OSV saves stay untouched.
+static double erodeMassif(V p,double h,double peakX,double peakY,double minElev)
+{
+    if(h<=minElev) return h;
+    const double onset=creek::ease(minElev,minElev+14.,h);
+    const double dx=p.x-peakX, dy=p.y-peakY;
+    const double rad=std::hypot(dx,dy);
+    const double theta=std::atan2(dy,dx);
+    // Domain-warped radial drainage network so water-cut channels meander naturally downhill
+    const double warp=theta+.34*std::sin(rad*6.8+theta*2.0)+.18*std::cos(rad*13.2-theta*3.0+.6);
+    const double g1=1.-std::abs(std::sin(warp*5.5+rad*1.35));
+    const double g2=1.-std::abs(std::sin(warp*11.5-rad*2.6+.85));
+    const double channel=std::pow(1.-g1,2.15)*.68+std::pow(1.-g2,2.2)*.32;
+    const double rib=g1*.62+g2*.38;
+    // Mid-slope hydraulic gully carving + subtle bedrock ribs (fades cleanly before the summit crest)
+    const double midBand=onset*(1.-.82*creek::ease(50.,68.,h));
+    const double gullyCut=(channel*4.2-rib*1.55)*midBand*creek::ease(.08,.26,rad);
+    // Thermal summit weathering: relax pinched conical spikes (>58 m) into broader craggy shoulders
+    const double excess=std::max(0.,h-58.);
+    const double thermal=excess*.14*creek::ease(58.,90.,h);
+    // Concave talus / scree foot-slope deposit where eroded debris settles (minElev..minElev+18 m)
+    const double talusBell=creek::bell((h-(minElev+7.5))/7.8);
+    const double talus=1.65*talusBell*(.45+.55*channel)*creek::ease(minElev,minElev+5.,h);
+    // Fine stratified rock benching on exposed upper flanks
+    const double bench=.48*std::sin(h*.48+2.2*warp)*midBand;
+    return h-gullyCut-thermal+talus+bench;
+}
 static double oldEdge(V p)
 {
     return 1.-p.len()+.060*std::sin(6*p.y+2*p.x)
@@ -131,6 +161,7 @@ static double northernGround(V at)
             h+=apron*(1.86+1.14*relief+.46*std::cos(11*y+21*x));
             h+=low*(2.36+1.38*relief)+upland*(5.+spine*23.6+crown*39.+spur*44.+saddle*26.
                 +3.84*relief+1.6*std::cos(32*x+23*y)*std::sin(24*y-7*x));
+            h=erodeMassif(p,h,-.343,-.172,16.5);
         }
         else
         {
@@ -147,6 +178,7 @@ static double northernGround(V at)
             double rock=std::max(0.,back*24.+main*37.+horn*32.+spur*24.-crack*14.+broken*1.64);
             h+=low*(3.27+1.78*relief)+wall*(12.2+1.9*relief+1.83*broken)
               +creek::ease(.064,.266,e)*(rock+1.18*std::sin(rock*.596+.64*relief)+4.86);
+            h=erodeMassif(p,h,-.408,.064,14.5);
         }
         return h;
     }
@@ -183,6 +215,7 @@ static double southernGround(V at)
         const double ridge=(crest*49.+buttress*34.+wall*25.)*(1.-.73*gap);
         const double apron=creek::ease(.051,.31,shore);
         h+=apron*(4.2+2.15*beds+ridge+1.16*std::sin(.67*ridge+2.1*beds));
+        h=erodeMassif(p,h,.081,-.28,18.0);
         // A winding walkable saddle, with an irregular bank on each side.
         // Blend only the interior so the tidal shoreline stays unchanged.
         const double s=-at.x,across=std::abs(at.y-passEast(at.x));
@@ -232,6 +265,7 @@ static double expandedSouthernGround(V at)
         const double hills=(swRidge*38.+seRidge*34.+deepPeak*48.+eastBluff*36.)*(1.-.62*valley);
         const double apron=creek::ease(.045,.29,shore);
         h+=apron*(3.6+1.85*beds+hills+.92*std::sin(.62*hills+1.8*beds));
+        h=erodeMassif(p,h,.36,-.26,18.0);
         // Keep the existing southern pass corridor (x in -485..-305) smoothly walkable
         const double s=-at.x, across=std::abs(at.y-passEast(at.x));
         const double passProtect=creek::ease(305.,327.,s)*(1.-creek::ease(466.,486.,s))

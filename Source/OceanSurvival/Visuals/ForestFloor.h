@@ -4,9 +4,9 @@
 
 namespace island
 {
-// Fine detail is addressed by five-metre patches across a 35 x 35 m carpet (7 x 7 patches).
+// Fine detail is addressed by five-metre patches across a 45 x 45 m carpet (9 x 9 patches).
 // The same patch is reproducible in both directions of travel and after loading an OSV1 game.
-constexpr int patchWidth=5,patchSide=7;
+constexpr int patchWidth=5,patchSide=9;
 using PatchId=std::pair<int,int>;
 inline PatchId patchAt(V p)
 {
@@ -26,31 +26,40 @@ inline std::vector<Instance> floorPatch(PatchId id)
         return (seed>>8)/16777216.;
     };
     std::vector<Instance> out;
-    for(int i=0;i<52;i++)
+    out.reserve(180);
+    for(int i=0;i<42;i++)
     {
         V pos{patchWidth*(id.first+rand01()),patchWidth*(id.second+rand01())};
         double z=ocean::terrain(pos);
-        if(z<.49 || z>51) continue;
+        if(z<.49 || z>52) continue;
         double bank=creek::bank(pos);
         double slope=std::hypot(ocean::terrain(pos+V{.28,0})-z,ocean::terrain(pos+V{0,.28})-z);
-        if(bank<-.16 || slope>.22) continue;
+        if(bank<-.16 || slope>.25) continue;
         double patch=.51+.23*std::sin(1.54*pos.x+.85*pos.y)+.22*std::cos(2.17*pos.y-.8*pos.x);
-        double cover=creek::ease(.85,3.54,z)*(.55+.45*(1.-creek::ease(.077,.22,slope)));
+        double cover=creek::ease(.85,3.4,z)*(.52+.48*(1.-creek::ease(.085,.25,slope)));
         double yaw=rand01()*ocean::tau;
-        cover*=.24+.76*creek::ease(.51,1.77,forestTrack(pos));
+        double track=forestTrack(pos);
+        cover*=.28+.72*creek::ease(.48,1.72,track);
         if(bank<1.6 && rand01()<.32)
         {
             out.push_back({"Gravel",pos,z-.031,yaw,.14+.31*rand01()});
             continue;
         }
-        if(rand01()>.032+cover*patch) continue;
+        // Fallen leaf litter, pebbles & twigs drift along forest floor and worn trail shoulders
+        if(z>1.85 && track>.35 && track<3.1 && rand01()<.38*(.45+.55*patch))
+        {
+            const double dr=rand01();
+            out.push_back({dr<.62?"Litter":(dr<.86?"Gravel":"BambooMat"),pos,z-.011,yaw,.46+.56*rand01()});
+            continue;
+        }
+        if(rand01()>.036+cover*patch) continue;
         double r=rand01();
-        if(r<.21)
-            out.push_back({"Litter",pos,z-.012,yaw,.37+.41*rand01()});
-        else if(r<.41 && z>2.)
-            out.push_back({r<.25?"WildFern":r<.287?"WildFernB":r<.323?"WoodSorrel":r<.338?"SunDaisy":"WildFernC",pos,z-.008,yaw,.94+1.07*rand01()});
+        if(r<.32)
+            out.push_back({r<.23?"Litter":"BambooMat",pos,z-.011,yaw,.48+.56*rand01()});
+        else if(r<.47 && z>1.9)
+            out.push_back({r<.36?"WildFern":r<.39?"WildFernB":r<.42?"WoodSorrel":r<.44?"SunDaisy":"WildFernC",pos,z-.010,yaw,.92+1.04*rand01()});
         else
-            out.push_back({r<.51?"GrassA":r<.61?"GrassB":r<.78?"Sedge":r<.956?"ShadeGrass":"GrassC",pos,z-.012,yaw,.87+.87*rand01()});
+            out.push_back({r<.57?"GrassA":r<.67?"GrassB":r<.82?"Sedge":r<.94?"ShadeGrass":"GrassC",pos,z-.012,yaw,.86+.86*rand01()});
     }
     // Scattered low colonies: fern rosettes, sedge and isolated tidal fragments.
     // Seed separately so changes never shuffle existing vegetation when loading.
@@ -59,7 +68,7 @@ inline std::vector<Instance> floorPatch(PatchId id)
     {
         V at{patchWidth*(id.first+rand01()),patchWidth*(id.second+rand01())};
         const double z=ocean::terrain(at),bank=creek::bank(at);
-        if(z<.07 || z>50. || bank<.42) continue;
+        if(z<.07 || z>51. || bank<.38) continue;
         const double dx=ocean::terrain(at+V{.29,0})-z,dy=ocean::terrain(at+V{0,.29})-z;
         double a=ocean::tau*rand01();
         if(z<.81)
@@ -68,125 +77,138 @@ inline std::vector<Instance> floorPatch(PatchId id)
                 out.push_back({"Tideline",at,z-.007,std::atan2(dx,-dy)+.32*std::cos(a),.42+.49*rand01()});
             continue;
         }
-        if(forestTrack(at)<1.14 || z<2.12 || dx*dx+dy*dy>.086) continue;
-        const double fern=std::sin(.51*at.x)+.63*std::sin(.9*at.y+.21*at.x);
-        if(fern<-.51 && bank>3.2) continue;
-        if(j%5==0 && fern>.15 && bank>2.45)
-            out.push_back({"Laurel",at,z-.06,a,.49+rand01()*.39});
-        else if(fern>.5 || bank<3.24)
-            out.push_back({"WildFernC",at,z-.028,a,1.48+1.62*rand01()});
+        if(forestTrack(at)<.98 || z<1.95 || dx*dx+dy*dy>.135) continue;
+        const double fern=std::sin(.48*at.x+.15*at.y)+.66*std::sin(.86*at.y+.24*at.x);
+        if(fern<-.46 && bank>3.6) continue;
+        if(j%6==0 && fern>.18 && bank>2.45 && forestTrack(at)>1.6)
+            out.push_back({"Laurel",at,z-.06,a,.46+rand01()*.38});
+        else if(fern>.38 || bank<3.6)
+        {
+            const char* fk=(j%5==0)?"WildFernB":((j%2==0)?"WildFernC":"RavineFern");
+            out.push_back({fk,at,z-.024,a,1.25+1.35*rand01()});
+        }
         else
-            out.push_back({"GrassA",at,z-.013,a,1.31+rand01()*.78});
+            out.push_back({"Sedge",at,z-.013,a,1.25+rand01()*.75});
     }
-    // Litter collects in swales. Align the layered stones with the contour
-    // and keep the larger outcrops off the walking line.
+    // Fallen leaf carpets, pebbles and mossy stones collect under trees and along gentle slopes.
     seed^=427153821u;
-    for(int i=0;i<17;++i)
+    for(int i=0;i<24;++i)
     {
         V p{patchWidth*(id.first+rand01()),patchWidth*(id.second+rand01())};
         double z=ocean::terrain(p);
-        if(z<.26 || z>34 || creek::bank(p)<.09) continue;
+        if(z<.26 || z>38 || creek::bank(p)<.09) continue;
         const double x=ocean::terrain(p+V{.17,0})-z,y=ocean::terrain(p+V{0,.17})-z;
         double grade=std::hypot(x,y),heading=std::atan2(x,-y);
-        double damp=std::cos(1.2*p.x-.56*p.y)+.64*std::sin(1.71*p.y);
-        if(z>2.75 && grade<.041 && damp<.29)
-            out.push_back({"BambooMat",p,z-.006,heading+.59*rand01(),.56+.58*rand01()});
-        if(z>1.08 && grade<.145 && forestTrack(p)>1.26 && damp>.52 && i<10)
-            out.push_back({"MossSlab",p,z-.066,heading+.37*rand01(),.55+.83*rand01()});
+        double damp=std::cos(1.12*p.x-.52*p.y)+.64*std::sin(1.63*p.y);
+        if(z>1.95 && grade<.135 && damp<.54)
+            out.push_back({i%3==0?"Litter":"BambooMat",p,z-.008,heading+.75*rand01(),.68+.68*rand01()});
+        if(z>1.08 && grade<.165 && forestTrack(p)>1.15 && damp>.48 && i<12)
+            out.push_back({i%3==0?"Gravel":"MossSlab",p,z-.066,heading+.37*rand01(),.48+.78*rand01()});
     }
-    // Irregular colonies of sedge. Resolve each plant against the actual
-    // slope so its roots stay under the soil, including on either bank.
+    // Organic multi-strata colonies of meadow grass, clover, riparian ferns & wildflower pockets.
+    // Slope alignment and root embedding in SubmitGrove keep every tuft seated on creek banks and hills.
     seed=0x73f90125u^(unsigned(id.first)*9176561u)^(unsigned(id.second)*4622917u);
-    for(int j=0;j<197;++j)
+    for(int j=0;j<108;++j)
     {
         V p{patchWidth*(id.first+rand01()),patchWidth*(id.second+rand01())};
         const double h=ocean::terrain(p);
-        if(h<1.34 || h>46.) continue;
+        if(h<1.26 || h>48.) continue;
         double bank=creek::bank(p),path=forestTrack(p);
-        if(bank<.14 || path<.45) continue;
+        if(bank<.14 || path<.46) continue;
         double grade=std::hypot(ocean::terrain(p+V{.16,0})-h,ocean::terrain(p+V{0,.16})-h);
-        if(grade>.098) continue;
-        double meadow=.49+.21*std::sin(p.x*1.6+p.y*.63)+.16*std::cos(p.y*2.24-.37*p.x)
-                         +.127*std::sin(p.x*4.89-p.y*2.56);
-        double verge=creek::ease(.48,1.63,path);
-        double cover=creek::ease(1.41,3.5,h)*(.21+.76*meadow)*(.24+.76*verge);
-        if(rand01()>cover+(bank<2.?.21:.0)) continue;
+        if(grade>.165) continue;
+        // Multi-octave organic clumping field (broad glade drifts + medium tuft colonies + fine pockets)
+        double drift=.50+.24*std::sin(p.x*.34+p.y*.27)+.18*std::cos(p.y*.42-.31*p.x);
+        double meadow=.48+.21*std::sin(p.x*1.52+p.y*.63)+.16*std::cos(p.y*2.18-.39*p.x)
+                         +.13*std::sin(p.x*4.65-p.y*2.48);
+        meadow=.42*drift+.58*meadow;
+        double verge=creek::ease(.46,1.72,path);
+        double cover=creek::ease(1.26,3.1,h)*(.24+.76*meadow)*(.26+.74*verge);
+        if(rand01()>cover+(bank<2.6?.24:.0)) continue;
         const double a=rand01()*ocean::tau;
-        double scale=(.78+.91*rand01())*(.37+.71*verge);
-        bool shore=bank<2.36;
-        const char* species=shore?"Reed":(meadow<.45?"ShadeGrass":"Sedge");
-        // Creeping herbs fill cool gaps. Seed heads and daisy colonies
-        // stay on the lighter side of the trail, with open ground between.
-        if(!shore && (j%7==0 || meadow<.255))
+        double scale=(.76+.88*rand01())*(.34+.72*verge);
+        bool shore=bank<2.45;
+        const char* species=shore?"Reed":(meadow<.44?"ShadeGrass":"Sedge");
+        if(!shore && (j%6==0 || meadow<.28))
         {
             species="WoodSorrel";
-            scale*=.82;
+            scale*=.84;
         }
-        else if(j%3==0 || path<1.12)
+        else if(j%3==0 || path<1.18)
         {
             species="FineGrass";
-            scale*=.87;
+            scale*=.85;
         }
-        if(path>1.1 && path<3.7 && meadow>.56 && j%19==0)
+        if(path>1.05 && path<4.4 && meadow>.53 && j%17==0)
         {
             species="SunDaisy";
-            scale*=.72;
+            scale*=.74;
+            // Coherent wildflower micro-colony: 1-2 smaller blooms nestled beside the main cluster
+            for(int c=0;c<2;++c)
+            {
+                const V q=p+ocean::dir(a+1.8+c*2.4)*(.24+.32*rand01());
+                const double qh=ocean::terrain(q);
+                if(patchAt(q)!=id || qh<1.6 || creek::bank(q)<.35 || forestTrack(q)<.95) continue;
+                out.push_back({"SunDaisy",q,qh-.010,a+c*1.9,scale*(.64+.32*rand01())});
+            }
         }
-        if(shore && j<9 && bank>.6) species="RavineFern";
-        out.push_back({species,p,h-.008,a,scale});
+        if(shore && j<14 && bank>.55) species="RavineFern";
+        out.push_back({species,p,h-.010,a,scale});
     }
-    // Seedlings grow in uneven clumps around the margins of the worn
-    // path. Keep a clear centre, even on the southern pass.
+    // Feathered verge clusters softening the worn footpath margins into lush undergrowth.
     seed^=0x5c357e3u;
-    for(int i=0;i<8;++i)
+    for(int i=0;i<7;++i)
     {
         V at{patchWidth*(id.first+rand01()),patchWidth*(id.second+rand01())};
         const double edge=forestTrack(at);
-        if(edge<.73 || edge>3.87 || habitat(at)<-.35) continue;
-        const double size=.61+.77*rand01();
+        if(edge<.62 || edge>3.95 || habitat(at)<-.42) continue;
+        const double size=.56+.72*rand01();
         const double yaw=rand01()*ocean::tau;
         for(int j=0;j<4;++j)
         {
-            const V p=at+ocean::dir(yaw+j*2.4)*(.09*j);
+            const V p=at+ocean::dir(yaw+j*2.25)*(.12*j);
             double z=ocean::terrain(p);
-            if(patchAt(p)!=id || z<1.84 || forestTrack(p)<.74 || creek::bank(p)<.39) continue;
+            if(patchAt(p)!=id || z<1.65 || forestTrack(p)<.60 || creek::bank(p)<.32) continue;
             double damp=.53+.47*std::cos(.66*p.x+1.98*p.y);
-            const char* kind=j<2?"FineGrass":(j==2 && damp>.75?"SunDaisy":(damp>.42?"WoodSorrel":"Sedge"));
-            out.push_back({kind,p,z-.013,yaw+.84*j,size*(.47+.59*rand01())});
+            const char* kind=j<2?"FineGrass":(j==2 && damp>.72?"SunDaisy":(damp>.40?"WoodSorrel":"Sedge"));
+            const double edgeTap=.42+.58*creek::ease(.60,1.65,forestTrack(p));
+            out.push_back({kind,p,z-.013,yaw+.84*j,size*edgeTap*(.52+.56*rand01())});
         }
     }
-    // Dense v18 multi-species grass, wildflower, clover & coastal dune-grass carpet.
-    // Independent stream keeps trail center readable while carpeting forest meadows & sandy berms.
+    // Lush coastal dune-grass belts, hillside meadow drifts & shade-loving fern/litter carpeting.
     seed^=0x9b41d3a7u;
-    for(int k=0;k<118;++k)
+    for(int k=0;k<62;++k)
     {
         V p{patchWidth*(id.first+rand01()),patchWidth*(id.second+rand01())};
         const double h=ocean::terrain(p);
-        if(h<.82 || h>54.) continue;
+        if(h<.78 || h>54.) continue;
         const double bank=creek::bank(p), path=forestTrack(p);
-        if(bank<.22 || path<.82) continue;
+        if(bank<.20 || path<.74) continue;
         const double grade=std::hypot(ocean::terrain(p+V{.18,0})-h,ocean::terrain(p+V{0,.18})-h);
-        if(grade>.145) continue;
+        if(grade>.175) continue;
+        const double broad=.50+.28*std::sin(p.x*.38-p.y*.29)+.22*std::cos(p.y*.47+p.x*.33);
         const double clumping=.48+.26*std::sin(p.x*1.25-p.y*.82)+.26*std::cos(p.y*1.65+p.x*.58);
+        const double field=.45*broad+.55*clumping;
         const double yaw=rand01()*ocean::tau;
-        // Sunny coastal beach berm & sand-dune tufts (h = 0.82..2.2 m)
-        if(h<2.2)
+        // Sunny coastal beach berm & wind-swept sand-dune grass crescents (h = 0.78..2.25 m)
+        if(h<2.25)
         {
-            const double duneProb=creek::ease(.82,1.65,h)*(.28+.55*clumping);
+            const double duneProb=creek::ease(.78,1.55,h)*(.32+.58*field);
             if(rand01()>duneProb) continue;
             const double r=rand01();
-            const char* dune=r<.44?"FineGrass":(r<.76?"Sedge":"GrassA");
-            out.push_back({dune,p,h-.014,yaw,.62+.72*rand01()});
+            const char* dune=r<.42?"FineGrass":(r<.72?"Sedge":(r<.90?"GrassA":"GrassB"));
+            const double sc=(.58+.74*rand01())*creek::ease(.76,1.85,h);
+            out.push_back({dune,p,h-.014,yaw,sc});
             continue;
         }
-        // Rich forest meadows, bamboo edges & humid creek shoulders
-        const double verge=creek::ease(.82,1.85,path);
-        const double prob=(.36+.56*clumping)*(.38+.62*verge)+(bank<2.6?.22:0.);
+        // Rich forest meadows, bamboo borders, humid creek slopes & highland pastures
+        const double verge=creek::ease(.74,1.85,path);
+        const double prob=(.38+.58*field)*(.38+.62*verge)+(bank<3.2?.24:0.);
         if(rand01()>prob) continue;
         const double r=rand01();
-        const char* sp=r<.28?"FineGrass":(r<.50?"Sedge":(r<.70?"ShadeGrass":(r<.82?"WoodSorrel":
-            (r<.90?"GrassB":(r<.96?"WildFernB":"SunDaisy")))));
-        const double sc=(.76+.88*rand01())*(.55+.52*verge);
+        const char* sp=r<.28?"FineGrass":(r<.50?"Sedge":(r<.68?"ShadeGrass":(r<.79?"WoodSorrel":
+            (r<.85?"Litter":(r<.91?"WildFernC":(r<.96?"RavineFern":"SunDaisy"))))));
+        const double sc=(.74+.88*rand01())*(.50+.56*verge);
         out.push_back({sp,p,h-.012,yaw,sc});
     }
     return out;

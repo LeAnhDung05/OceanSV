@@ -2,7 +2,13 @@
 setlocal EnableExtensions
 cd /d "%~dp0.."
 set "PROJECT=%CD%\OceanSurvival.uproject"
-if not defined UE_ROOT set "UE_ROOT=%ProgramFiles%\Epic Games\UE_5.9"
+if not defined UE_ROOT (
+    if exist "D:\UE5\UE_5.9\Engine\Binaries\Win64\UnrealEditor.exe" (
+        set "UE_ROOT=D:\UE5\UE_5.9"
+    ) else (
+        set "UE_ROOT=%ProgramFiles%\Epic Games\UE_5.9"
+    )
+)
 set "BUILD=%UE_ROOT%\Engine\Build\BatchFiles\Build.bat"
 set "EDITOR=%UE_ROOT%\Engine\Binaries\Win64\UnrealEditor.exe"
 set "CMD=%UE_ROOT%\Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
@@ -12,7 +18,7 @@ if not exist "%CMD%" goto missing
 if not exist "%EDITOR%" goto missing
 
 echo [1/3] Bien dich OceanSurvivalEditor cho Win64
-call "%BUILD%" OceanSurvivalEditor Win64 Development -Project="%PROJECT%" -WaitMutex -NoHotReloadFromIDE
+call "%BUILD%" OceanSurvivalEditor Win64 Development -Project="%PROJECT%" -WaitMutex -NoHotReloadFromIDE -MaxParallelActions=1 -NoUBA
 if errorlevel 1 goto failed
 
 echo [2/3] Chuan bi vat lieu
@@ -28,7 +34,9 @@ if /i "%~1"=="editor" goto editor
 if /i "%~1"=="test" goto test
 
 echo [3/3] Khoi dong ban choi thu
-start "" "%EDITOR%" "%PROJECT%" -game -windowed -ResX=1440 -ResY=810 -log
+set "OCEAN_VISUALS="
+if /i "%~1"=="reference" set "OCEAN_VISUALS=-OceanReference"
+start "" "%EDITOR%" "%PROJECT%" -game %OCEAN_VISUALS% -AsyncTextureCompilation=0 -windowed -ResX=1440 -ResY=810 -log
 exit /b 0
 
 :editor

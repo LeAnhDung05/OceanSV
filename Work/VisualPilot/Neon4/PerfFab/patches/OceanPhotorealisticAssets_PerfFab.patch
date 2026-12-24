@@ -1,0 +1,464 @@
+diff --git a/Source/OceanSurvivalEditor/OceanPhotorealisticAssets.cpp b/Source/OceanSurvivalEditor/OceanPhotorealisticAssets.cpp
+--- a/Source/OceanSurvivalEditor/OceanPhotorealisticAssets.cpp
++++ b/Source/OceanSurvivalEditor/OceanPhotorealisticAssets.cpp
+@@ -32,6 +32,7 @@
+ #include "Materials/MaterialExpressionWorldPosition.h"
+ #include "Materials/MaterialFunction.h"
+ #include "Materials/MaterialParameterCollection.h"
++#include "Misc/CommandLine.h"
+ #include "Misc/FileHelper.h"
+ #include "Misc/PackageName.h"
+ #include "Misc/Paths.h"
+@@ -82,8 +83,66 @@
+     return 0;
+ }
+ 
++// Neon 4 PerfFab independent toggles (all OFF by default so baseline stays 100% untouched).
++// Pass flags when invoking PreparePhotorealisticAssets(true) to isolate each change A/B.
++struct FOceanPerfV16Flags
++{
++    bool bPackedCustomOutputs = false; // T1:  1 multi-output Custom node per material (AdditionalOutputs)
++    bool bLightweightLeafMask = false; // T1b: 25-line 5-input LeafMask16.hlsl for M_Leaves16 OpacityMask
++    bool bCoastOneSided       = false; // T2b: Mat->TwoSided = false on M_Coast16 closed heightfield
++    bool bCoastBranch         = false; // T2a: Coast16 + LandscapeRVT derivative-safe [branch] shader
++    bool bFlowBranch          = false; // T3a: Flow16 [branch] (skip SurfAtlas/noise on mist/splash/rain)
++    bool bWaterBranch         = false; // T3b: Water16 [branch] (skip faded wave/capillary SurfAtlas fetches)
++    bool bCloudBranch         = false; // T3c: VolumetricCloud16 horizon early-out + cirrus altitude guard
++    bool bLeavesBranch        = false; // T4a: Leaves16 mutually exclusive Canopy/Fern/BroadLeaf branches
++    bool bTropicsBranch       = false; // T4b: Tropics16 RVT blend height envelope [branch]
++    bool bWindBranch          = false; // T4c: Wind16 interactive parting radius [branch]
++
++    static FOceanPerfV16Flags Get()
++    {
++        FOceanPerfV16Flags F;
++        const TCHAR* Cmd = FCommandLine::Get();
++        const bool bAll = FParse::Param(Cmd, TEXT("OceanPerfV16All"));
++        F.bPackedCustomOutputs = bAll || FParse::Param(Cmd, TEXT("OceanPerfV16Packed"));
++        F.bLightweightLeafMask = bAll || FParse::Param(Cmd, TEXT("OceanPerfLeafMask"));
++        F.bCoastOneSided       = bAll || FParse::Param(Cmd, TEXT("OceanPerfCoastOneSided"));
++        F.bCoastBranch         = bAll || FParse::Param(Cmd, TEXT("OceanPerfCoastBranch"));
++        F.bFlowBranch          = bAll || FParse::Param(Cmd, TEXT("OceanPerfFlowBranch"));
++        F.bWaterBranch         = bAll || FParse::Param(Cmd, TEXT("OceanPerfWaterBranch"));
++        F.bCloudBranch         = bAll || FParse::Param(Cmd, TEXT("OceanPerfCloudBranch"));
++        F.bLeavesBranch        = bAll || FParse::Param(Cmd, TEXT("OceanPerfLeavesBranch"));
++        F.bTropicsBranch       = bAll || FParse::Param(Cmd, TEXT("OceanPerfTropicsBranch"));
++        F.bWindBranch          = bAll || FParse::Param(Cmd, TEXT("OceanPerfWindBranch"));
++        return F;
++    }
++
++    bool UsePerfShader(const FString& Name) const
++    {
++        if (Name == TEXT("LeafMask16"))       return bLightweightLeafMask;
++        if (Name == TEXT("Coast16"))          return bCoastBranch;
++        if (Name == TEXT("LandscapeRVT"))     return bCoastBranch;
++        if (Name == TEXT("Flow16"))           return bFlowBranch;
++        if (Name == TEXT("Water16"))          return bWaterBranch;
++        if (Name == TEXT("VolumetricCloud16")) return bCloudBranch;
++        if (Name == TEXT("Leaves16"))         return bLeavesBranch;
++        if (Name == TEXT("Tropics16"))        return bTropicsBranch;
++        if (Name == TEXT("Wind16"))           return bWindBranch;
++        return false;
++    }
++};
++
+ bool ReadV16Shader(const FString& Name, FString& Text)
+ {
++    const FOceanPerfV16Flags Flags = FOceanPerfV16Flags::Get();
++    if (Flags.UsePerfShader(Name))
++    {
++        const FString PerfPath = FPaths::ProjectDir() / TEXT("Work/VisualPilot/Neon4/PerfFab/patches/V16") / (Name + TEXT(".hlsl"));
++        if (FPaths::FileExists(PerfPath) && FFileHelper::LoadFileToString(Text, *PerfPath))
++        {
++            UE_LOG(LogTemp, Display, TEXT("OceanV16 PerfFab: loaded toggleable shader %s"), *PerfPath);
++            return true;
++        }
++    }
+     const FString Path = FPaths::ProjectDir() / TEXT("Source/OceanSurvivalEditor/Shading/V16") / (Name + TEXT(".hlsl"));
+     return FFileHelper::LoadFileToString(Text, *Path);
+ }
+@@ -486,6 +545,48 @@
+         }
+         return Shader;
+     }
++
++    struct FPackedPin
++    {
++        const TCHAR* OutName;   // HLSL AdditionalOutput name (e.g. OutSlope, never shadows local Slope)
++        const TCHAR* LocalExpr; // Local variable in HLSL body (e.g. Slope)
++        bool bVector;           // true -> CMOT_Float3, false -> CMOT_Float1
++    };
++
++    // T1: Single multi-output UMaterialExpressionCustom via UE5 AdditionalOutputs + RebuildOutputs().
++    // Output index 0 = PrimaryExpr; Output index 1 + i = ExtraPins[i].OutName.
++    UMaterialExpressionCustom* ProgramPacked(const FString& Code, const FString& PrimaryExpr, bool PrimaryVector,
++                                             const TArray<FPackedPin>& ExtraPins, const TSet<FString>* OnlyKeys = nullptr)
++    {
++        auto* Shader = CastChecked<UMaterialExpressionCustom>(UMaterialEditingLibrary::CreateMaterialExpression(
++            Mat, UMaterialExpressionCustom::StaticClass(), -520, Output++ * 420));
++        Shader->Description = PrimaryExpr + TEXT("_Packed");
++        Shader->OutputType = PrimaryVector ? CMOT_Float3 : CMOT_Float1;
++
++        FString Epilogue;
++        Shader->AdditionalOutputs.Reset(ExtraPins.Num());
++        for (const FPackedPin& Pin : ExtraPins)
++        {
++            FCustomOutput& Out = Shader->AdditionalOutputs.AddDefaulted_GetRef();
++            Out.OutputName = FName(Pin.OutName);
++            Out.OutputType = Pin.bVector ? CMOT_Float3 : CMOT_Float1;
++            Epilogue += FString::Printf(TEXT("%s = %s;\n"), Pin.OutName, Pin.LocalExpr);
++        }
++        Shader->RebuildOutputs();
++        Shader->Code = Code + TEXT("\n") + Epilogue + TEXT("return ") + PrimaryExpr + TEXT(";\n");
++
++        Shader->Inputs.Reset();
++        for (const auto& Link : Links)
++        {
++            if (OnlyKeys && !OnlyKeys->Contains(Link.Key)) continue;
++            if (Link.Key == TEXT("Growth") || Link.Key == TEXT("AnchorPhase") || Link.Key == TEXT("PlantScale")
++                || Link.Key == TEXT("PlayerLocation") || Link.Key == TEXT("BendRadius") || Link.Key == TEXT("BendStrength") || Link.Key == TEXT("BendDown")) continue;
++            auto& In = Shader->Inputs.AddDefaulted_GetRef();
++            In.InputName = FName(*Link.Key);
++            In.Input.Connect(Link.OutputIndex, Link.Expr);
++        }
++        return Shader;
++    }
+ };
+ 
+ bool BuildLeaves16(const FString& Name, bool StaticDebris, UMaterialParameterCollection* MPCPlayer, bool bForceRebuild)
+@@ -584,16 +685,43 @@
+         P->WorldPositionOffset.Connect(0, G.Program(WindCode, TEXT("Wind16"), true, true));
+     }
+ 
+-    P->BaseColor.Connect(0, G.Program(Source, TEXT("SurfaceColor"), true));
+-    P->Normal.Connect(0, G.Program(Source, TEXT("Slope"), true));
+-    P->Roughness.Connect(0, G.Program(Source, TEXT("Gloss"), false));
++    const FOceanPerfV16Flags PerfFlags = FOceanPerfV16Flags::Get();
+     P->Specular.UseConstant = true;
+     P->Specular.Constant = 0.20f; // Spec 4.4: lock Specular = 0.2 to eliminate white shimmer from afar
+-    P->SubsurfaceColor.Connect(0, G.Program(Source, TEXT("Transmission"), true));
+-    P->AmbientOcclusion.Connect(0, G.Program(Source, TEXT("AmbientOcc"), false));
++    if (PerfFlags.bPackedCustomOutputs)
++    {
++        auto* Packed = G.ProgramPacked(Source, TEXT("SurfaceColor"), true, {
++            { TEXT("OutSlope"),        TEXT("Slope"),        true  },
++            { TEXT("OutGloss"),        TEXT("Gloss"),        false },
++            { TEXT("OutTransmission"), TEXT("Transmission"), true  },
++            { TEXT("OutAmbientOcc"),   TEXT("AmbientOcc"),   false },
++        });
++        P->BaseColor.Connect(0, Packed);
++        P->Normal.Connect(FindOutputIndex(Packed, TEXT("OutSlope")), Packed);
++        P->Roughness.Connect(FindOutputIndex(Packed, TEXT("OutGloss")), Packed);
++        P->SubsurfaceColor.Connect(FindOutputIndex(Packed, TEXT("OutTransmission")), Packed);
++        P->AmbientOcclusion.Connect(FindOutputIndex(Packed, TEXT("OutAmbientOcc")), Packed);
++    }
++    else
++    {
++        P->BaseColor.Connect(0, G.Program(Source, TEXT("SurfaceColor"), true));
++        P->Normal.Connect(0, G.Program(Source, TEXT("Slope"), true));
++        P->Roughness.Connect(0, G.Program(Source, TEXT("Gloss"), false));
++        P->SubsurfaceColor.Connect(0, G.Program(Source, TEXT("Transmission"), true));
++        P->AmbientOcclusion.Connect(0, G.Program(Source, TEXT("AmbientOcc"), false));
++    }
+ 
+     auto* Mask = G.Node<UMaterialExpressionShadowReplace>();
+-    Mask->Default.Connect(0, G.Program(Source, TEXT("Coverage"), false));
++    FString MaskCode;
++    if (PerfFlags.bLightweightLeafMask && ReadV16Shader(TEXT("LeafMask16"), MaskCode))
++    {
++        static const TSet<FString> MaskOnlyKeys = { TEXT("Coord"), TEXT("Attrib"), TEXT("FernMask"), TEXT("GrassMask"), TEXT("CanopyMask") };
++        Mask->Default.Connect(0, G.Program(MaskCode, TEXT("Coverage"), false, false, &MaskOnlyKeys));
++    }
++    else
++    {
++        Mask->Default.Connect(0, G.Program(Source, TEXT("Coverage"), false));
++    }
+     Mask->Shadow.Connect(0, G.Program(ShadowCode, TEXT("ShadowMask"), false));
+     P->OpacityMask.Connect(0, Mask);
+ 
+@@ -698,11 +826,28 @@
+         P->WorldPositionOffset.Connect(0, G.Program(WindCode, TEXT("Wind16"), true, true));
+     }
+ 
+-    P->BaseColor.Connect(0, G.Program(Source, TEXT("SurfaceColor"), true));
+-    P->Metallic.Connect(0, G.Program(Source, TEXT("Metal"), false));
+-    P->Normal.Connect(0, G.Program(Source, TEXT("Slope"), true));
+-    P->Roughness.Connect(0, G.Program(Source, TEXT("Gloss"), false));
+-    P->AmbientOcclusion.Connect(0, G.Program(Source, TEXT("AmbientOcc"), false));
++    if (FOceanPerfV16Flags::Get().bPackedCustomOutputs)
++    {
++        auto* Packed = G.ProgramPacked(Source, TEXT("SurfaceColor"), true, {
++            { TEXT("OutMetal"),      TEXT("Metal"),      false },
++            { TEXT("OutSlope"),      TEXT("Slope"),      true  },
++            { TEXT("OutGloss"),      TEXT("Gloss"),      false },
++            { TEXT("OutAmbientOcc"), TEXT("AmbientOcc"), false },
++        });
++        P->BaseColor.Connect(0, Packed);
++        P->Metallic.Connect(FindOutputIndex(Packed, TEXT("OutMetal")), Packed);
++        P->Normal.Connect(FindOutputIndex(Packed, TEXT("OutSlope")), Packed);
++        P->Roughness.Connect(FindOutputIndex(Packed, TEXT("OutGloss")), Packed);
++        P->AmbientOcclusion.Connect(FindOutputIndex(Packed, TEXT("OutAmbientOcc")), Packed);
++    }
++    else
++    {
++        P->BaseColor.Connect(0, G.Program(Source, TEXT("SurfaceColor"), true));
++        P->Metallic.Connect(0, G.Program(Source, TEXT("Metal"), false));
++        P->Normal.Connect(0, G.Program(Source, TEXT("Slope"), true));
++        P->Roughness.Connect(0, G.Program(Source, TEXT("Gloss"), false));
++        P->AmbientOcclusion.Connect(0, G.Program(Source, TEXT("AmbientOcc"), false));
++    }
+ 
+     return SaveAsset(Mat);
+ }
+@@ -753,14 +898,33 @@
+     }
+ 
+     auto* P = Mat->GetEditorOnlyData();
+-    P->BaseColor.Connect(0, G.Program(Source, TEXT("SurfaceColor"), true));
+-    P->Metallic.Connect(0, G.Program(Source, TEXT("Metal"), false));
+-    P->Normal.Connect(0, G.Program(Source, TEXT("Slope"), true));
+-    P->Roughness.Connect(0, G.Program(Source, TEXT("Gloss"), false));
+-    P->AmbientOcclusion.Connect(0, G.Program(Source, TEXT("AmbientOcc"), false));
+     P->Specular.UseConstant = true;
+     P->Specular.Constant = 0.44f;
+-    P->Opacity.Connect(0, G.Program(Source, TEXT("SubsurfaceOpacity"), false));
++    if (FOceanPerfV16Flags::Get().bPackedCustomOutputs)
++    {
++        auto* Packed = G.ProgramPacked(Source, TEXT("SurfaceColor"), true, {
++            { TEXT("OutMetal"),             TEXT("Metal"),             false },
++            { TEXT("OutSlope"),             TEXT("Slope"),             true  },
++            { TEXT("OutGloss"),             TEXT("Gloss"),             false },
++            { TEXT("OutAmbientOcc"),        TEXT("AmbientOcc"),        false },
++            { TEXT("OutSubsurfaceOpacity"), TEXT("SubsurfaceOpacity"), false },
++        });
++        P->BaseColor.Connect(0, Packed);
++        P->Metallic.Connect(FindOutputIndex(Packed, TEXT("OutMetal")), Packed);
++        P->Normal.Connect(FindOutputIndex(Packed, TEXT("OutSlope")), Packed);
++        P->Roughness.Connect(FindOutputIndex(Packed, TEXT("OutGloss")), Packed);
++        P->AmbientOcclusion.Connect(FindOutputIndex(Packed, TEXT("OutAmbientOcc")), Packed);
++        P->Opacity.Connect(FindOutputIndex(Packed, TEXT("OutSubsurfaceOpacity")), Packed);
++    }
++    else
++    {
++        P->BaseColor.Connect(0, G.Program(Source, TEXT("SurfaceColor"), true));
++        P->Metallic.Connect(0, G.Program(Source, TEXT("Metal"), false));
++        P->Normal.Connect(0, G.Program(Source, TEXT("Slope"), true));
++        P->Roughness.Connect(0, G.Program(Source, TEXT("Gloss"), false));
++        P->AmbientOcclusion.Connect(0, G.Program(Source, TEXT("AmbientOcc"), false));
++        P->Opacity.Connect(0, G.Program(Source, TEXT("SubsurfaceOpacity"), false));
++    }
+ 
+     return SaveAsset(Mat);
+ }
+@@ -776,7 +940,7 @@
+ 
+     auto* Mat = NewObject<UMaterial>(CreatePackage(*(Root + Name)), *Name, RF_Public | RF_Standalone | RF_Transactional);
+     Mat->PreEditChange(nullptr);
+-    Mat->TwoSided = true;
++    Mat->TwoSided = !FOceanPerfV16Flags::Get().bCoastOneSided;
+ 
+     V16Graph G(Mat);
+     G.Coords(TEXT("Coord"), 0);
+@@ -848,20 +1012,7 @@
+         !SampleGroundDetail(TEXT("SoilBumpDetail"), TEXT("T_mud_forest_nor_dx_2k")) ||
+         !SampleGroundDetail(TEXT("RockBumpDetail"), TEXT("T_mossy_sandstone_nor_dx_2k"))) return false;
+ 
+-    auto* ColExpr = G.Program(Source, TEXT("SurfaceColor"), true);
+-    auto* NormExpr = G.Program(Source, TEXT("Slope"), true);
+-    auto* RoughExpr = G.Program(Source, TEXT("Gloss"), false);
+-    auto* SpecExpr = G.Program(Source, TEXT("SpecOut"), false);
+-    auto* AoExpr = G.Program(Source, TEXT("AmbientOcc"), false);
+-
+     auto* P = Mat->GetEditorOnlyData();
+-    P->BaseColor.Connect(0, ColExpr);
+-    P->Normal.Connect(0, NormExpr);
+-    P->Roughness.Connect(0, RoughExpr);
+-    P->Specular.Connect(0, SpecExpr);
+-    P->AmbientOcclusion.Connect(0, AoExpr);
+-
+-    // Also output directly to RVT_Terrain_Color & RVT_Terrain_Height so rocks & bamboo on AOceanWorld blend into terrain!
+     auto* WorldPos = G.Node<UMaterialExpressionWorldPosition>();
+     WorldPos->WorldPositionShaderOffset = WPT_ExcludeAllShaderOffsets;
+     auto* HeightZ = CastChecked<UMaterialExpressionCustom>(UMaterialEditingLibrary::CreateMaterialExpression(
+@@ -875,10 +1026,45 @@
+ 
+     auto* RvtOut = CastChecked<UMaterialExpressionRuntimeVirtualTextureOutput>(UMaterialEditingLibrary::CreateMaterialExpression(
+         Mat, UMaterialExpressionRuntimeVirtualTextureOutput::StaticClass(), 180, 720));
+-    RvtOut->BaseColor.Connect(0, ColExpr);
+-    RvtOut->Normal.Connect(0, NormExpr);
+-    RvtOut->Roughness.Connect(0, RoughExpr);
+-    RvtOut->Specular.Connect(0, SpecExpr);
++    if (FOceanPerfV16Flags::Get().bPackedCustomOutputs)
++    {
++        auto* Packed = G.ProgramPacked(Source, TEXT("SurfaceColor"), true, {
++            { TEXT("OutSlope"),      TEXT("Slope"),      true  },
++            { TEXT("OutGloss"),      TEXT("Gloss"),      false },
++            { TEXT("OutSpecOut"),    TEXT("SpecOut"),    false },
++            { TEXT("OutAmbientOcc"), TEXT("AmbientOcc"), false },
++        });
++        const int32 IdxSlope = FindOutputIndex(Packed, TEXT("OutSlope"));
++        const int32 IdxGloss = FindOutputIndex(Packed, TEXT("OutGloss"));
++        const int32 IdxSpec  = FindOutputIndex(Packed, TEXT("OutSpecOut"));
++        const int32 IdxAO    = FindOutputIndex(Packed, TEXT("OutAmbientOcc"));
++        P->BaseColor.Connect(0, Packed);
++        P->Normal.Connect(IdxSlope, Packed);
++        P->Roughness.Connect(IdxGloss, Packed);
++        P->Specular.Connect(IdxSpec, Packed);
++        P->AmbientOcclusion.Connect(IdxAO, Packed);
++        RvtOut->BaseColor.Connect(0, Packed);
++        RvtOut->Normal.Connect(IdxSlope, Packed);
++        RvtOut->Roughness.Connect(IdxGloss, Packed);
++        RvtOut->Specular.Connect(IdxSpec, Packed);
++    }
++    else
++    {
++        auto* ColExpr = G.Program(Source, TEXT("SurfaceColor"), true);
++        auto* NormExpr = G.Program(Source, TEXT("Slope"), true);
++        auto* RoughExpr = G.Program(Source, TEXT("Gloss"), false);
++        auto* SpecExpr = G.Program(Source, TEXT("SpecOut"), false);
++        auto* AoExpr = G.Program(Source, TEXT("AmbientOcc"), false);
++        P->BaseColor.Connect(0, ColExpr);
++        P->Normal.Connect(0, NormExpr);
++        P->Roughness.Connect(0, RoughExpr);
++        P->Specular.Connect(0, SpecExpr);
++        P->AmbientOcclusion.Connect(0, AoExpr);
++        RvtOut->BaseColor.Connect(0, ColExpr);
++        RvtOut->Normal.Connect(0, NormExpr);
++        RvtOut->Roughness.Connect(0, RoughExpr);
++        RvtOut->Specular.Connect(0, SpecExpr);
++    }
+     RvtOut->WorldHeight.Connect(0, HeightZ);
+ 
+     return SaveAsset(Mat);
+@@ -946,19 +1132,7 @@
+         !SampleRvtDetail(TEXT("SoilBumpDetail"), TEXT("T_mud_forest_nor_dx_2k")) ||
+         !SampleRvtDetail(TEXT("RockBumpDetail"), TEXT("T_mossy_sandstone_nor_dx_2k"))) return false;
+ 
+-    auto* ColExpr = G.Program(Source, TEXT("SurfaceColor"), true);
+-    auto* NormExpr = G.Program(Source, TEXT("Slope"), true);
+-    auto* RoughExpr = G.Program(Source, TEXT("Gloss"), false);
+-    auto* SpecExpr = G.Program(Source, TEXT("SpecOut"), false);
+-    auto* AoExpr = G.Program(Source, TEXT("AmbientOcc"), false);
+-
+     auto* P = Mat->GetEditorOnlyData();
+-    P->BaseColor.Connect(0, ColExpr);
+-    P->Normal.Connect(0, NormExpr);
+-    P->Roughness.Connect(0, RoughExpr);
+-    P->Specular.Connect(0, SpecExpr);
+-    P->AmbientOcclusion.Connect(0, AoExpr);
+-
+     auto* HeightZ = CastChecked<UMaterialExpressionCustom>(UMaterialEditingLibrary::CreateMaterialExpression(
+         Mat, UMaterialExpressionCustom::StaticClass(), -220, 1450));
+     HeightZ->Description = TEXT("WorldZ");
+@@ -970,10 +1144,45 @@
+ 
+     auto* RvtOut = CastChecked<UMaterialExpressionRuntimeVirtualTextureOutput>(UMaterialEditingLibrary::CreateMaterialExpression(
+         Mat, UMaterialExpressionRuntimeVirtualTextureOutput::StaticClass(), 180, 720));
+-    RvtOut->BaseColor.Connect(0, ColExpr);
+-    RvtOut->Normal.Connect(0, NormExpr);
+-    RvtOut->Roughness.Connect(0, RoughExpr);
+-    RvtOut->Specular.Connect(0, SpecExpr);
++    if (FOceanPerfV16Flags::Get().bPackedCustomOutputs)
++    {
++        auto* Packed = G.ProgramPacked(Source, TEXT("SurfaceColor"), true, {
++            { TEXT("OutSlope"),      TEXT("Slope"),      true  },
++            { TEXT("OutGloss"),      TEXT("Gloss"),      false },
++            { TEXT("OutSpecOut"),    TEXT("SpecOut"),    false },
++            { TEXT("OutAmbientOcc"), TEXT("AmbientOcc"), false },
++        });
++        const int32 IdxSlope = FindOutputIndex(Packed, TEXT("OutSlope"));
++        const int32 IdxGloss = FindOutputIndex(Packed, TEXT("OutGloss"));
++        const int32 IdxSpec  = FindOutputIndex(Packed, TEXT("OutSpecOut"));
++        const int32 IdxAO    = FindOutputIndex(Packed, TEXT("OutAmbientOcc"));
++        P->BaseColor.Connect(0, Packed);
++        P->Normal.Connect(IdxSlope, Packed);
++        P->Roughness.Connect(IdxGloss, Packed);
++        P->Specular.Connect(IdxSpec, Packed);
++        P->AmbientOcclusion.Connect(IdxAO, Packed);
++        RvtOut->BaseColor.Connect(0, Packed);
++        RvtOut->Normal.Connect(IdxSlope, Packed);
++        RvtOut->Roughness.Connect(IdxGloss, Packed);
++        RvtOut->Specular.Connect(IdxSpec, Packed);
++    }
++    else
++    {
++        auto* ColExpr = G.Program(Source, TEXT("SurfaceColor"), true);
++        auto* NormExpr = G.Program(Source, TEXT("Slope"), true);
++        auto* RoughExpr = G.Program(Source, TEXT("Gloss"), false);
++        auto* SpecExpr = G.Program(Source, TEXT("SpecOut"), false);
++        auto* AoExpr = G.Program(Source, TEXT("AmbientOcc"), false);
++        P->BaseColor.Connect(0, ColExpr);
++        P->Normal.Connect(0, NormExpr);
++        P->Roughness.Connect(0, RoughExpr);
++        P->Specular.Connect(0, SpecExpr);
++        P->AmbientOcclusion.Connect(0, AoExpr);
++        RvtOut->BaseColor.Connect(0, ColExpr);
++        RvtOut->Normal.Connect(0, NormExpr);
++        RvtOut->Roughness.Connect(0, RoughExpr);
++        RvtOut->Specular.Connect(0, SpecExpr);
++    }
+     RvtOut->WorldHeight.Connect(0, HeightZ);
+ 
+     return SaveAsset(Mat);
+@@ -1043,15 +1252,36 @@
+             G.Parameter(Key, Key);
+     }
+ 
+-    P->BaseColor.Connect(0, G.Program(Source, TEXT("SurfaceColor"), true));
+-    P->Normal.Connect(0, G.Program(Source, TEXT("Slope"), true));
+-    P->Roughness.Connect(0, G.Program(Source, TEXT("Gloss"), false));
+     P->Specular.UseConstant = true;
+     P->Specular.Constant = 0.255f; // IOR 1.333 for water
+-    P->Opacity.Connect(0, G.Program(Source, TEXT("Alpha"), false));
+-    if (!bIsWater)
+-    {
+-        P->EmissiveColor.Connect(0, G.Program(Source, TEXT("Glow"), true));
++    if (FOceanPerfV16Flags::Get().bPackedCustomOutputs)
++    {
++        TArray<V16Graph::FPackedPin> Pins = {
++            { TEXT("OutSlope"), TEXT("Slope"), true  },
++            { TEXT("OutGloss"), TEXT("Gloss"), false },
++            { TEXT("OutAlpha"), TEXT("Alpha"), false },
++        };
++        if (!bIsWater) Pins.Add({ TEXT("OutGlow"), TEXT("Glow"), true });
++        auto* Packed = G.ProgramPacked(Source, TEXT("SurfaceColor"), true, Pins);
++        P->BaseColor.Connect(0, Packed);
++        P->Normal.Connect(FindOutputIndex(Packed, TEXT("OutSlope")), Packed);
++        P->Roughness.Connect(FindOutputIndex(Packed, TEXT("OutGloss")), Packed);
++        P->Opacity.Connect(FindOutputIndex(Packed, TEXT("OutAlpha")), Packed);
++        if (!bIsWater)
++        {
++            P->EmissiveColor.Connect(FindOutputIndex(Packed, TEXT("OutGlow")), Packed);
++        }
++    }
++    else
++    {
++        P->BaseColor.Connect(0, G.Program(Source, TEXT("SurfaceColor"), true));
++        P->Normal.Connect(0, G.Program(Source, TEXT("Slope"), true));
++        P->Roughness.Connect(0, G.Program(Source, TEXT("Gloss"), false));
++        P->Opacity.Connect(0, G.Program(Source, TEXT("Alpha"), false));
++        if (!bIsWater)
++        {
++            P->EmissiveColor.Connect(0, G.Program(Source, TEXT("Glow"), true));
++        }
+     }
+ 
+     return SaveAsset(Mat);
+@@ -1089,7 +1319,17 @@
+     G.MPCParam(TEXT("GlobalWindVector"), MPCWind, TEXT("GlobalWindVector"));
+     G.MPCParam(TEXT("Cloudiness"), MPCWind, TEXT("Cloudiness"));
+ 
+-    auto* AlbedoExpr = G.Program(Source, TEXT("Albedo"), true);
++    UMaterialExpressionCustom* AlbedoExpr = nullptr;
++    if (FOceanPerfV16Flags::Get().bPackedCustomOutputs)
++    {
++        static const TSet<FString> AltOnlyKeys = { TEXT("NormAlt") };
++        const FString AlbedoOnlyCode = TEXT("float h = saturate(NormAlt);\nfloat3 Albedo = lerp(float3(0.90, 0.92, 0.96), float3(0.99, 0.995, 1.0), smoothstep(0.04, 0.55, h));\n");
++        AlbedoExpr = G.Program(AlbedoOnlyCode, TEXT("Albedo"), true, false, &AltOnlyKeys);
++    }
++    else
++    {
++        AlbedoExpr = G.Program(Source, TEXT("Albedo"), true);
++    }
+     auto* ExtExpr = G.Program(Source, TEXT("float3(Extinction, Extinction, Extinction)"), true);
+ 
+     auto* P = Mat->GetEditorOnlyData();

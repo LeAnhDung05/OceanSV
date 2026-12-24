@@ -163,6 +163,16 @@ static void buildsAndFishing()
     g.equip(Cooked);
     g.use();
     assert(g.food==100);
+    // Test campfire distance grilling & structure UID / removal
+    g.bag[RawFish]=1;
+    const int cookedBefore=g.bag[Cooked];
+    const ocean::V firePos=g.buildings.back().pos;
+    stand(g,firePos+V{20,0});
+    assert(!g.cookReason(3.5).empty() && !g.cookAtCampfire(3.5) && g.bag[RawFish]==1 && g.bag[Cooked]==cookedBefore);
+    stand(g,firePos+V{0,2.5});
+    assert(g.cookReason(3.5).empty() && g.cookAtCampfire(3.5) && g.bag[RawFish]==0 && g.bag[Cooked]==cookedBefore+1);
+    const uint32_t removedUid=g.buildings.back().uid;
+    assert(removedUid!=0 && g.removeBuilding(removedUid) && !g.removeBuilding(removedUid));
     std::cout<<"PASS  construction, costs, overlap, rest, fishing, cooking and Dao Phay forging\n";
 }
 

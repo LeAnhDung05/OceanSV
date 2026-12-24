@@ -81,7 +81,7 @@ struct Source
     V location(double t) const;
     double height(double t) const;
 };
-struct Structure { Item kind; V pos; double yaw; };
+struct Structure { Item kind; V pos; double yaw; uint32_t uid = 0; };
 struct Motion { double forward = 0, side = 0; bool sprint = false, jump = false, dive = false; };
 struct Target { int source = -1, building = -1; };
 struct Preview { Structure object; std::string reason; };
@@ -104,6 +104,7 @@ struct Game
     std::string notice;
     double ttl = 0, swing = 0;
     unsigned revision = 0;
+    uint32_t nextStructureId = 1;
 
     Game();
     double hour() const { return std::fmod(8.0+time*24.0/dayLength,24.0); }
@@ -125,6 +126,10 @@ struct Game
     void place();
     void respawn();
     bool has(Item structure) const;
+    double nearestBuildingDistance(Item structure) const;
+    std::string cookReason(double maxRange = 3.5) const;
+    bool cookAtCampfire(double maxRange = 3.5);
+    bool removeBuilding(uint32_t uid);
     std::vector<uint8_t> save() const;
     bool load(const uint8_t* data, size_t length);
 private:

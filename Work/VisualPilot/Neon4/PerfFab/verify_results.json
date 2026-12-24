@@ -1,0 +1,176 @@
+{
+  "1_hlsl_audit": {
+    "LeafMask16.hlsl": {
+      "lines": 39,
+      "branch_guards": 2,
+      "sample_grad_calls": 0,
+      "outputs_verified": [
+        "Coverage"
+      ]
+    },
+    "Coast16.hlsl": {
+      "lines": 307,
+      "branch_guards": 9,
+      "sample_grad_calls": 4,
+      "outputs_verified": [
+        "SurfaceColor",
+        "Slope",
+        "Gloss",
+        "SpecOut",
+        "AmbientOcc"
+      ]
+    },
+    "LandscapeRVT.hlsl": {
+      "lines": 89,
+      "branch_guards": 1,
+      "sample_grad_calls": 3,
+      "outputs_verified": [
+        "SurfaceColor",
+        "Slope",
+        "Gloss",
+        "SpecOut",
+        "AmbientOcc"
+      ]
+    },
+    "Flow16.hlsl": {
+      "lines": 289,
+      "branch_guards": 4,
+      "sample_grad_calls": 1,
+      "outputs_verified": [
+        "SurfaceColor",
+        "Slope",
+        "Gloss",
+        "Alpha",
+        "Glow"
+      ]
+    },
+    "Water16.hlsl": {
+      "lines": 242,
+      "branch_guards": 7,
+      "sample_grad_calls": 19,
+      "outputs_verified": [
+        "SurfaceColor",
+        "Slope",
+        "Gloss",
+        "Alpha"
+      ]
+    },
+    "VolumetricCloud16.hlsl": {
+      "lines": 100,
+      "branch_guards": 2,
+      "sample_grad_calls": 0,
+      "outputs_verified": [
+        "Albedo",
+        "Extinction"
+      ]
+    },
+    "Leaves16.hlsl": {
+      "lines": 177,
+      "branch_guards": 3,
+      "sample_grad_calls": 0,
+      "outputs_verified": [
+        "SurfaceColor",
+        "Slope",
+        "Gloss",
+        "Coverage",
+        "Transmission",
+        "AmbientOcc"
+      ]
+    },
+    "Tropics16.hlsl": {
+      "lines": 291,
+      "branch_guards": 2,
+      "sample_grad_calls": 0,
+      "outputs_verified": [
+        "SurfaceColor",
+        "Slope",
+        "Gloss",
+        "Metal",
+        "AmbientOcc"
+      ]
+    },
+    "Wind16.hlsl": {
+      "lines": 54,
+      "branch_guards": 2,
+      "sample_grad_calls": 0,
+      "outputs_verified": [
+        "windWPO",
+        "bendWPO"
+      ]
+    }
+  },
+  "2_ue_python_audit": {
+    "py_compile": "OK",
+    "ast_parse": "OK",
+    "verified_source_assets": 74,
+    "missing_assets": 0,
+    "safety_guard_verified": true
+  },
+  "3_patches_and_git": {
+    "OceanPhotorealisticAssets_PerfFab.patch": {
+      "bytes": 23770,
+      "dry_run_apply": "OK",
+      "files_checked": 1,
+      "hunks_checked": 13
+    },
+    "V16Shaders_PerfFab.patch": {
+      "bytes": 113339,
+      "dry_run_apply": "OK",
+      "files_checked": 9,
+      "hunks_checked": 35
+    },
+    "overlay_species_verified": 57
+  },
+  "4_equiv_leaves": {
+    "samples": 2000,
+    "LeafMask16_max_err": 0.0,
+    "Leaves16_max_err": 0.0,
+    "branch_hits": {
+      "canopy": 323,
+      "fern_grass": 681,
+      "broad_far": 411
+    }
+  },
+  "5_equiv_coast": {
+    "samples": 2500,
+    "Coast16_max_err": 0.0,
+    "skip_pct": {
+      "skip_cliff": 54.8,
+      "skip_caustics": 92.0,
+      "skip_creek": 86.6,
+      "skip_micro": 78.4,
+      "skip_sand": 84.7,
+      "skip_fines": 50.3,
+      "skip_closeForest": 63.8
+    }
+  },
+  "6_equiv_flow": {
+    "samples": 2500,
+    "Flow16_max_err": 3.89786302592293e-18,
+    "eddy_tail_max_err": 3.89786302592293e-18,
+    "skips": {
+      "kind3_4_skip_noise_atlas": 1000,
+      "kind2_skip_atlas": 500,
+      "creek_skip_eddy": 393,
+      "creek_skip_foot": 295,
+      "creek_skip_rain": 365
+    }
+  },
+  "7_equiv_water": {
+    "samples": 2000,
+    "Water16_max_err": 0.0,
+    "avg_wave_fetches_orig": 15.0,
+    "avg_wave_fetches_patched": 10.38,
+    "fetch_reduction_pct": 30.8
+  },
+  "8_equiv_cloud_tropics_wind": {
+    "samples": 2000,
+    "Cloud16_max_err": 0.0,
+    "Cloud16_skip_horizon_pct": 25.7,
+    "Cloud16_skip_cirrus_pct": 79.0,
+    "Tropics16_RVT_max_err": 0.0,
+    "Tropics16_RVT_skip_pct": 62.0,
+    "Wind16_max_err": 0.0,
+    "Wind16_skip_bend_pct": 99.3
+  }
+}

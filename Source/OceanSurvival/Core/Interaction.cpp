@@ -341,6 +341,7 @@ void Game::place()
     auto p=preview();
     if(!p.reason.empty()) { say(p.reason); return; }
     pay(plan);
+    p.object.uid=nextStructureId++;
     buildings.push_back(p.object);
     if(plan==Hut) bed=int(buildings.size())-1;
     if(plan!=Raft)
@@ -349,5 +350,52 @@ void Game::place()
     say(std::string("Đã dựng ")+names[plan]);
     plan=Count;
     ++revision;
+}
+
+double Game::nearestBuildingDistance(Item structure) const
+{
+    double best=1.e9;
+    for(const auto& b:buildings)
+        if(b.kind==structure) best=std::min(best,(b.pos-pos).len());
+    return best;
+}
+
+std::string Game::cookReason(double maxRange) const
+{
+    if(dead()) return "Không thể thao tác lúc này";
+    if(bag[RawFish]<=0) return "Chưa có hải sản tươi";
+    if(!has(Fire)) return "Cần dựng lửa trại để nướng";
+    const double dist=nearestBuildingDistance(Fire);
+    if(dist>maxRange)
+        return "Cần lại gần lửa trại hơn để nướng (cách "+std::to_string(int(std::lround(dist)))+" m)";
+    return {};
+}
+
+bool Game::cookAtCampfire(double maxRange)
+{
+    const auto reason=cookReason(maxRange);
+    if(!reason.empty()) { say(reason); return false; }
+    --bag[RawFish];
+    ++bag[Cooked];
+    cooked=true;
+    say("Đã nướng hải sản tại lửa trại.");
+    return true;
+}
+
+bool Game::removeBuilding(uint32_t uid)
+{
+    for(size_t i=0;i<buildings.size();++i)
+    {
+        if(buildings[i].uid!=uid) continue;
+        const int idx=int(i);
+        buildings.erase(buildings.begin()+idx);
+        if(bed==idx) bed=-1;
+        else if(bed>idx) --bed;
+        if(boat==idx) { boat=-1; boatSpeed=0; }
+        else if(boat>idx) --boat;
+        ++revision;
+        return true;
+    }
+    return false;
 }
 }

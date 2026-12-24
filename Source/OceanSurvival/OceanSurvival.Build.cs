@@ -6,7 +6,7 @@ public class OceanSurvival : ModuleRules
     {
         PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
         CppStandard = CppStandardVersion.Cpp20;
-        PrivateDependencyModuleNames.Add("SlateCore");
+        PrivateDependencyModuleNames.AddRange(new[] { "SlateCore", "RenderCore", "RHI" });
         PublicDependencyModuleNames.AddRange(new[] {
             "Core", "CoreUObject", "Engine", "InputCore", "ProceduralMeshComponent", "ControlRig", "RigVM", "PCG"
         });

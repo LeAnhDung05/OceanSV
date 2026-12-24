@@ -1,0 +1,1778 @@
+diff --git a/Source/OceanSurvivalEditor/Shading/V16/LeafMask16.hlsl b/Source/OceanSurvivalEditor/Shading/V16/LeafMask16.hlsl
+new file mode 100644
+--- /dev/null
++++ b/Source/OceanSurvivalEditor/Shading/V16/LeafMask16.hlsl
+@@ -0,0 +1,39 @@
++// Lightweight OpacityMask shader for M_Leaves16 / M_Leaves16_Static (Neon 4 PerfFab T1b)
++// Bit-exact match to Coverage in Leaves16.hlsl using ONLY 5 inputs (Coord, Attrib, FernMask, GrassMask, CanopyMask)
++// instead of binding all 15 2K PBR textures and 148 lines of color/normal/SSS math into Depth/VisBuffer/Mask passes.
++float2 p = Coord;
++float f = length(fwidth(p));
++float Coverage = 1.0;
++
++if (Attrib.x > 11.5)
++{
++    float distBoost = smoothstep(0.055, 0.22, f) * 0.20;
++    Coverage = saturate(CanopyMask.r + distBoost);
++}
++else if (Attrib.x > 9.5)
++{
++    float blade = step(10.5, Attrib.x);
++    Coverage = lerp(FernMask.r, GrassMask.r, blade);
++}
++else
++{
++    float closeLeaf = 1.0 - smoothstep(0.006, 0.072, f);
++    [branch] if (closeLeaf > 0.0)
++    {
++        float axis = abs(p.x - 0.5);
++        float biteZone = smoothstep(0.11, 0.25, p.y) * (1.0 - smoothstep(0.78, 0.94, p.y));
++        [branch] if (biteZone > 0.0 && axis > 0.34)
++        {
++            float edge = smoothstep(0.34, 0.49, axis) * closeLeaf;
++            float stain = 0.5 + 0.24 * sin(31.0 * p.x + 4.0 * cos(13.0 * p.y)) + 0.26 * cos(17.0 * p.y - 3.0 * p.x);
++            float2 spot = p * float2(10.2, 24.3);
++            float seed = frac(sin(dot(floor(spot), float2(73.42, 29.64))) * 403.28);
++            float radius = length((frac(spot) - 0.5) * float2(1.0, 0.72));
++            float blot = closeLeaf * smoothstep(0.88, 1.0, seed) * (1.0 - smoothstep(0.08, 0.26, radius));
++            float mottled = 0.5 + 0.25 * cos(78.0 * p.y + sin(68.0 * axis)) + 0.25 * cos(54.0 * axis + 3.0 * sin(p.y * 51.0));
++            float nick = smoothstep(0.460, 0.499, axis) * smoothstep(0.40, 0.70, mottled + 0.21 * sin(117.0 * p.y));
++            float bites = nick * closeLeaf * biteZone * smoothstep(0.46, 0.88, stain);
++            Coverage = 1.0 - bites - max(0.0, blot - 0.38) * edge * biteZone;
++        }
++    }
++}
+diff --git a/Source/OceanSurvivalEditor/Shading/V16/Coast16.hlsl b/Source/OceanSurvivalEditor/Shading/V16/Coast16.hlsl
+--- a/Source/OceanSurvivalEditor/Shading/V16/Coast16.hlsl
++++ b/Source/OceanSurvivalEditor/Shading/V16/Coast16.hlsl
+@@ -1,6 +1,9 @@
+-// Photorealistic Coastal Terrain, Ultra Micro-Detail Ground, Glossy Wet Sand, Volcanic Strata & RVT Source (v18)
++// Photorealistic Coastal Terrain, Ultra Micro-Detail Ground, Glossy Wet Sand, Volcanic Strata & RVT Source (v18 + PerfFab T2)
++// Preserves 100% identical visual output while culling inactive SurfAtlas fetches & trig paths via derivative-safe [branch] guards.
+ float heightM = Attrib.x;
+ float2 p = Coord * 2.4;
++float2 dpDx = ddx(p);
++float2 dpDy = ddy(p);
+ float variation = sin(p.x * 0.81 + sin(p.y * 0.67)) * 0.11 + sin(p.y * 2.14 + 0.5 * p.x) * 0.08;
+ float shade = 0.91 + 0.040 * sin(p.y * 0.73 + p.x * 0.54) + 0.026 * cos(p.y * 1.81 - p.x * 0.75);
+ float forest = smoothstep(1.87, 3.42, heightM + variation + SandTint.g * 0.27);
+@@ -52,42 +55,53 @@
+ float luma = dot(RockTint, float3(0.23, 0.68, 0.09));
+ 
+ float relief = rockField - 0.49;
+-float splitNoise = (outcrop.b - 0.45) * 0.38 + (CoastalRock.g - 0.32) * 0.32 + 0.15 * sin(heightM*0.72 + 0.46*p.y + rockField);
+-float joint = splitNoise + p.x * 0.323 + p.y * 0.147 + heightM * 0.061 + relief * 0.72;
+-float fiss = abs(frac(joint + 0.19 * sin(0.5 * p.y + relief)) - 0.5);
+-float cleft = 1.0 - smoothstep(0.006, 0.048 + 0.021 * canopyDistance, fiss);
+-float strataBand = heightM * 0.42 - 0.032 * p.y + 0.068 * p.x + 0.36 * relief;
+-float bedding = 1.15*splitNoise + heightM * 0.221 - 0.038 * p.y + 0.084 * p.x + 0.41 * relief;
+-float ledge = 1.0 - smoothstep(0.009, 0.054, abs(frac(bedding + 0.16 * sin(0.41 * p.y)) - 0.5));
+-float fineStrata = 1.0 - smoothstep(0.02, 0.12, abs(frac(strataBand) - 0.5));
+-float fracture = max(cleft, ledge * 0.86) * smoothstep(0.21, 0.62, rockField + 0.258 * Region.y);
+-
+-float worldShelfMoss = smoothstep(0.42, 0.78, Attrib.y + 0.34 * ledge + 0.16 * fallsNear) * smoothstep(0.25, 0.72, rockField + 0.28 * fallsNear);
+-moss = saturate(moss * 0.78 + fracture * 0.32 * smoothstep(0.20, 0.65, Attrib.y) + worldShelfMoss * 0.62);
+-
++float joint = 0.0;
++float ledge = 0.0;
++float fineStrata = 0.0;
++float fracture = 0.0;
++float cliffWet = 0.0;
++float3 stone = float3(0.0, 0.0, 0.0);
+ float karst = highland * smoothstep(0.5, 1.2, heightM);
+-float fluting = abs(frac(p.x * 0.19 - p.y * 0.34 + heightM * 0.019 + outcrop.r * 0.54) - 0.5);
+-float longCrack = (1.0 - smoothstep(0.007, 0.047, fluting)) * karst;
+-fracture = max(fracture, longCrack * (0.6 + 0.39 * runnels));
+-moss = saturate(moss + karst * (0.42 * ledge + 0.165 * runnels));
+-// Expose short, irregular seams on vertical faces, breaking up repeated bands.
+-float faultMask = smoothstep(0.16,0.65,outcrop.g*0.59 + CoastalRock.r*0.66 + splitNoise);
+-fracture *= (0.24 + 0.63*faultMask) * (1.0 - 0.47*canopyDistance);
+-fineStrata *= faultMask;
+-ledge *= faultMask;
+-AmbientOcc *= 1.0 - 0.32 * cliff * fracture;
+-
+-float seepStreak = smoothstep(0.32, 0.78, outcrop.r + 0.24 * sin(p.y * 1.4 + p.x * 0.9)) * saturate(fallsNear * 1.15 + BankMask.r * 0.85 + Moisture * 0.6);
+-float cliffWet = cliff * seepStreak * (1.0 - moss * 0.75);
+-
+-float3 stone = lerp(RockTint * 0.44, luma * float3(0.34, 0.40, 0.46), 0.58 + 0.38 * Region.y);
+-stone = lerp(stone,CoastalRock * float3(0.76,0.78,0.80),0.58);
+-stone *= 1.0 - 0.12 * fineStrata;
+-stone = lerp(stone, luma * float3(0.068, 0.165, 0.046), moss);
+-stone *= 0.52 + 0.71 * runnels;
+-stone *= lerp(float3(0.74, 0.87, 0.89), float3(1.25, 1.09, 0.89), smoothstep(0.29, 0.69, rockField + 0.084 * sin(0.25 * heightM)));
+-stone *= 1.0 - (0.52 - 0.21 * canopyDistance) * fracture;
+-stone *= lerp(1.0, 0.54, cliffWet);
++
++[branch] if (cliff > 0.0)
++{
++    float splitNoise = (outcrop.b - 0.45) * 0.38 + (CoastalRock.g - 0.32) * 0.32 + 0.15 * sin(heightM*0.72 + 0.46*p.y + rockField);
++    joint = splitNoise + p.x * 0.323 + p.y * 0.147 + heightM * 0.061 + relief * 0.72;
++    float fiss = abs(frac(joint + 0.19 * sin(0.5 * p.y + relief)) - 0.5);
++    float cleft = 1.0 - smoothstep(0.006, 0.048 + 0.021 * canopyDistance, fiss);
++    float strataBand = heightM * 0.42 - 0.032 * p.y + 0.068 * p.x + 0.36 * relief;
++    float bedding = 1.15*splitNoise + heightM * 0.221 - 0.038 * p.y + 0.084 * p.x + 0.41 * relief;
++    ledge = 1.0 - smoothstep(0.009, 0.054, abs(frac(bedding + 0.16 * sin(0.41 * p.y)) - 0.5));
++    fineStrata = 1.0 - smoothstep(0.02, 0.12, abs(frac(strataBand) - 0.5));
++    fracture = max(cleft, ledge * 0.86) * smoothstep(0.21, 0.62, rockField + 0.258 * Region.y);
++
++    float worldShelfMoss = smoothstep(0.42, 0.78, Attrib.y + 0.34 * ledge + 0.16 * fallsNear) * smoothstep(0.25, 0.72, rockField + 0.28 * fallsNear);
++    moss = saturate(moss * 0.78 + fracture * 0.32 * smoothstep(0.20, 0.65, Attrib.y) + worldShelfMoss * 0.62);
++
++    float fluting = abs(frac(p.x * 0.19 - p.y * 0.34 + heightM * 0.019 + outcrop.r * 0.54) - 0.5);
++    float longCrack = (1.0 - smoothstep(0.007, 0.047, fluting)) * karst;
++    fracture = max(fracture, longCrack * (0.6 + 0.39 * runnels));
++    moss = saturate(moss + karst * (0.42 * ledge + 0.165 * runnels));
++    // Expose short, irregular seams on vertical faces, breaking up repeated bands.
++    float faultMask = smoothstep(0.16,0.65,outcrop.g*0.59 + CoastalRock.r*0.66 + splitNoise);
++    fracture *= (0.24 + 0.63*faultMask) * (1.0 - 0.47*canopyDistance);
++    fineStrata *= faultMask;
++    ledge *= faultMask;
++    AmbientOcc *= 1.0 - 0.32 * cliff * fracture;
++
++    float seepStreak = smoothstep(0.32, 0.78, outcrop.r + 0.24 * sin(p.y * 1.4 + p.x * 0.9)) * saturate(fallsNear * 1.15 + BankMask.r * 0.85 + Moisture * 0.6);
++    cliffWet = cliff * seepStreak * (1.0 - moss * 0.75);
++
++    stone = lerp(RockTint * 0.44, luma * float3(0.34, 0.40, 0.46), 0.58 + 0.38 * Region.y);
++    stone = lerp(stone,CoastalRock * float3(0.76,0.78,0.80),0.58);
++    stone *= 1.0 - 0.12 * fineStrata;
++    stone = lerp(stone, luma * float3(0.068, 0.165, 0.046), moss);
++    stone *= 0.52 + 0.71 * runnels;
++    stone *= lerp(float3(0.74, 0.87, 0.89), float3(1.25, 1.09, 0.89), smoothstep(0.29, 0.69, rockField + 0.084 * sin(0.25 * heightM)));
++    stone *= 1.0 - (0.52 - 0.21 * canopyDistance) * fracture;
++    stone *= lerp(1.0, 0.54, cliffWet);
++    stone *= lerp(float3(1.0, 1.0, 1.0), float3(0.74, 0.873, 0.942), karst);
++}
+ 
+ beach = lerp(beach, luma * float3(0.23, 0.28, 0.32) * (0.49 + 0.86 * runnels), Region.y * 0.89);
+ float pocket = smoothstep(0.42, 0.76, rockField + 0.18 * sin(0.092 * p.x - 0.27 * p.y));
+@@ -99,7 +113,6 @@
+ beach = lerp(beach, float3(0.068, 0.062, 0.021) * (0.61 + 0.62 * rockField), wrack * (0.93 - 0.32 * canopyDistance));
+ forest = max(forest, Region.y * smoothstep(1.08, 2.46, heightM));
+ 
+-stone *= lerp(float3(1.0, 1.0, 1.0), float3(0.74, 0.873, 0.942), karst);
+ floorTint *= lerp(float3(1.0, 1.0, 1.0), float3(0.84, 0.94, 0.76), highland);
+ float3 dry = lerp(lerp(beach, floorTint, forest), stone, cliff);
+ float flood = saturate(BankMask.r * (0.89 + 0.15 * RockTint.g));
+@@ -112,18 +125,24 @@
+ 
+ float3 SurfaceColor = dry * shade * lerp(1.0, 0.45, wet);
+ 
+-// Underwater sand caustics (ocean & clear creek)
+-float caustics = abs(sin(8.7 * p.x + 1.82 * PhaseSeconds + sin(5.1 * p.y - PhaseSeconds)) +
+-                     cos(10.3 * p.y + PhaseSeconds + sin(6.27 * p.x)));
+-SurfaceColor *= 1.0 + (0.38 + 0.74 * reef) * (1.0 - smoothstep(0.0, 0.18, caustics)) * saturate(-heightM * 2.0) * exp(min(0.0, heightM * 0.42));
+-
+-float focus = abs(sin(13.5 * p.x + 1.66 * PhaseSeconds + sin(6.84 * p.y - 0.83 * PhaseSeconds)) +
+-                  cos(12.1 * p.y + 1.28 * PhaseSeconds + sin(9.27 * p.x + 0.97 * PhaseSeconds)));
+-SurfaceColor = lerp(SurfaceColor, float3(0.029, 0.086, 0.064) * (0.58 + 0.92 * rockField) + RockTint * 0.134, BankMask.b * 0.61);
+-SurfaceColor *= 1.0 + 0.56 * (1.0 - smoothstep(0.0, 0.23, focus)) * BankMask.b;
++// Underwater sand caustics (ocean & clear creek) - branch-guarded when dry
++[branch] if (heightM < 0.0)
++{
++    float caustics = abs(sin(8.7 * p.x + 1.82 * PhaseSeconds + sin(5.1 * p.y - PhaseSeconds)) +
++                         cos(10.3 * p.y + PhaseSeconds + sin(6.27 * p.x)));
++    SurfaceColor *= 1.0 + (0.38 + 0.74 * reef) * (1.0 - smoothstep(0.0, 0.18, caustics)) * saturate(-heightM * 2.0) * exp(min(0.0, heightM * 0.42));
++}
++
++[branch] if (BankMask.b > 0.0)
++{
++    float focus = abs(sin(13.5 * p.x + 1.66 * PhaseSeconds + sin(6.84 * p.y - 0.83 * PhaseSeconds)) +
++                      cos(12.1 * p.y + 1.28 * PhaseSeconds + sin(9.27 * p.x + 0.97 * PhaseSeconds)));
++    SurfaceColor = lerp(SurfaceColor, float3(0.029, 0.086, 0.064) * (0.58 + 0.92 * rockField) + RockTint * 0.134, BankMask.b * 0.61);
++    SurfaceColor *= 1.0 + 0.56 * (1.0 - smoothstep(0.0, 0.23, focus)) * BankMask.b;
++}
+ 
+ // Normals with dual-scale 2K detail normal fusion, volcanic strata ledges & wet smoothing
+-float pxFoot = max(length(ddx(p)), length(ddy(p)));
++float pxFoot = max(length(dpDx), length(dpDy));
+ float nearLand = 1.0 - smoothstep(0.011, 0.094, pxFoot);
+ float ultraNear = 1.0 - smoothstep(0.004, 0.036, pxFoot);
+ 
+@@ -165,25 +184,28 @@
+ SurfaceColor *= 1.0 - 0.18 * pockets + 0.048 * understory;
+ Slope = normalize(lerp(Slope, RockBump, 0.31 * chips) * float3(ReliefScale, ReliefScale, 1.0));
+ 
+-// Multi-size tactile pebbles & contact AO pockets
++// Multi-size tactile pebbles & contact AO pockets - branch-guarded when micro == 0
+ float micro = 1.0 - smoothstep(0.006, 0.038, pxFoot);
+-float2 strata = float2(0.849 * p.x + 0.528 * p.y, -0.528 * p.x + 0.849 * p.y) * 12.6;
+-strata += 0.17 * float2(sin(6.0 * p.x + spots), cos(5.0 * p.y + relief));
+-float2 patch = floor(strata);
+-float3 h3 = frac(float3(patch.xyx) * float3(0.1031, 0.103, 0.0973));
+-h3 += dot(h3, h3.yzx + 33.33);
+-float3 fleck = frac((h3.xxy + h3.yzz) * h3.zyx);
+-float2 delta = (frac(strata) - 0.5 + 0.37 * (fleck.xy - 0.5)) * float2(1.0, 1.17 + 0.61 * fleck.z);
+-float radius = length(delta) / (0.088 + 0.185 * fleck.z);
+-float field = micro * saturate(gravel + 0.52 * understory + 0.68 * stones) * smoothstep(0.22, 0.71, fleck.x + 0.35 * rockField);
+-float pebble = field * (1.0 - smoothstep(0.58, 1.04, radius));
+-float contact = field * (1.0 - smoothstep(0.74, 1.32, radius));
+-SurfaceColor *= 1.0 - 0.38 * contact;
+-AmbientOcc *= 1.0 - 0.34 * contact;
+-float3 mineral = lerp(float3(0.061, 0.048, 0.031), float3(0.265, 0.214, 0.148), fleck.y) * (0.96 - 0.41 * wet);
+-SurfaceColor = lerp(SurfaceColor, mineral * (1.0 - 0.32 * radius), pebble);
+-Slope = normalize(Slope + float3(pebble * delta * 3.10, 0.0));
+-Gloss = lerp(Gloss, 0.62 - 0.42 * wet, pebble);
++[branch] if (micro > 0.0)
++{
++    float2 strata = float2(0.849 * p.x + 0.528 * p.y, -0.528 * p.x + 0.849 * p.y) * 12.6;
++    strata += 0.17 * float2(sin(6.0 * p.x + spots), cos(5.0 * p.y + relief));
++    float2 patch = floor(strata);
++    float3 h3 = frac(float3(patch.xyx) * float3(0.1031, 0.103, 0.0973));
++    h3 += dot(h3, h3.yzx + 33.33);
++    float3 fleck = frac((h3.xxy + h3.yzz) * h3.zyx);
++    float2 delta = (frac(strata) - 0.5 + 0.37 * (fleck.xy - 0.5)) * float2(1.0, 1.17 + 0.61 * fleck.z);
++    float radius = length(delta) / (0.088 + 0.185 * fleck.z);
++    float field = micro * saturate(gravel + 0.52 * understory + 0.68 * stones) * smoothstep(0.22, 0.71, fleck.x + 0.35 * rockField);
++    float pebble = field * (1.0 - smoothstep(0.58, 1.04, radius));
++    float contact = field * (1.0 - smoothstep(0.74, 1.32, radius));
++    SurfaceColor *= 1.0 - 0.38 * contact;
++    AmbientOcc *= 1.0 - 0.34 * contact;
++    float3 mineral = lerp(float3(0.061, 0.048, 0.031), float3(0.265, 0.214, 0.148), fleck.y) * (0.96 - 0.41 * wet);
++    SurfaceColor = lerp(SurfaceColor, mineral * (1.0 - 0.32 * radius), pebble);
++    Slope = normalize(Slope + float3(pebble * delta * 3.10, 0.0));
++    Gloss = lerp(Gloss, 0.62 - 0.42 * wet, pebble);
++}
+ 
+ float growth = understory * smoothstep(0.38, 0.64, 0.29 * spots + 0.63 * SoilTint.g + 0.37 * RockTint.g - 0.31 * clay);
+ SurfaceColor *= lerp(float3(1.0, 1.0, 1.0), float3(0.71, 1.13, 0.64), growth);
+@@ -191,75 +213,95 @@
+ float crevice = cliff * nearLand * smoothstep(0.29, 0.74, RockRough.r + 0.16 * spots);
+ float oxide = understory * nearLand * smoothstep(0.29, 0.91, 0.63 * rockField + 0.48 * loam + 0.18 * spots);
+ float bankSand = nearLand * (1.0 - forest) * (1.0 - cliff);
+-float fineGrain = dot(SandBump.xy, float2(0.73, -0.68));
++float quartzGlint = 0.0;
++float fineGrain = 0.0;
+ SurfaceColor *= lerp(float3(1.0, 1.0, 1.0), float3(0.61, 0.654, 0.59), crevice);
+ SurfaceColor *= lerp(float3(1.0, 1.0, 1.0), float3(1.24, 1.03, 0.86), oxide);
+-SurfaceColor *= 1.0 + bankSand * (0.34 * fineGrain + 0.045 - 0.16 * wet);
+-
+-// Crisp wind-rippled beach sand grains & fine sub-cm circular sunlit quartz pinpoints (zero grid squares!)
+-float2 sandUV = p * 165.0;
+-float2 sandCell = floor(sandUV);
+-float2 sandFrac = frac(sandUV) - 0.5;
+-float sandSpark = frac(sin(dot(sandCell, float2(127.1, 311.7))) * 43758.5453);
+-float2 sandJitter = sandFrac + 0.34 * float2(frac(sandSpark * 13.7) - 0.5, frac(sandSpark * 29.3) - 0.5);
+-float sparkDot = 1.0 - smoothstep(0.04, 0.22, length(sandJitter));
+-float quartzGlint = ultraNear * bankSand * (1.0 - wet * 0.65) * (1.0 - stones) * smoothstep(0.86, 0.99, sandSpark) * sparkDot;
+-float windRipple = sin(p.x * 16.5 + p.y * 6.2 + 1.4 * sin(p.y * 2.4)) * bankSand * (1.0 - wet * 0.82) * (1.0 - stones);
+-SurfaceColor += float3(0.16, 0.14, 0.10) * quartzGlint;
+-Slope = normalize(Slope + float3(0.085 * windRipple, 0.032 * windRipple, 0.0));
+-Gloss = lerp(Gloss, 0.18, quartzGlint * 0.60);
+-
+-float wetLine = bankSand * wet * (1.0 - stones) * smoothstep(-0.33, 0.04, heightM);
+-Gloss = lerp(Gloss, 0.12 + 0.08 * SandRough.r, wetLine * (0.58 + 0.42 * wetGlaze));
+-SurfaceColor += float3(0.024, 0.020, 0.012) * bankSand * (1.0 - wet * 0.55) * (1.0 - stones);
++
++// Crisp wind-rippled beach sand grains & sub-cm quartz pinpoints - skipped on 100% of upland forest!
++[branch] if (bankSand > 0.0)
++{
++    fineGrain = dot(SandBump.xy, float2(0.73, -0.68));
++    SurfaceColor *= 1.0 + bankSand * (0.34 * fineGrain + 0.045 - 0.16 * wet);
++
++    float2 sandUV = p * 165.0;
++    float2 sandCell = floor(sandUV);
++    float2 sandFrac = frac(sandUV) - 0.5;
++    float sandSpark = frac(sin(dot(sandCell, float2(127.1, 311.7))) * 43758.5453);
++    float2 sandJitter = sandFrac + 0.34 * float2(frac(sandSpark * 13.7) - 0.5, frac(sandSpark * 29.3) - 0.5);
++    float sparkDot = 1.0 - smoothstep(0.04, 0.22, length(sandJitter));
++    quartzGlint = ultraNear * bankSand * (1.0 - wet * 0.65) * (1.0 - stones) * smoothstep(0.86, 0.99, sandSpark) * sparkDot;
++    float windRipple = sin(p.x * 16.5 + p.y * 6.2 + 1.4 * sin(p.y * 2.4)) * bankSand * (1.0 - wet * 0.82) * (1.0 - stones);
++    SurfaceColor += float3(0.16, 0.14, 0.10) * quartzGlint;
++    Slope = normalize(Slope + float3(0.085 * windRipple, 0.032 * windRipple, 0.0));
++    Gloss = lerp(Gloss, 0.18, quartzGlint * 0.60);
++
++    float wetLine = bankSand * wet * (1.0 - stones) * smoothstep(-0.33, 0.04, heightM);
++    Gloss = lerp(Gloss, 0.12 + 0.08 * SandRough.r, wetLine * (0.58 + 0.42 * wetGlaze));
++    SurfaceColor += float3(0.024, 0.020, 0.012) * bankSand * (1.0 - wet * 0.55) * (1.0 - stones);
++}
++
+ Slope = normalize(float3(Slope.xy * (1.0 + 0.24 * nearLand + 0.26 * oxide) + RockBump.xy * 0.34 * crevice, Slope.z));
+ 
+-float ribbon = heightM - 0.46 - 0.51 * relief - 0.155 * spots - 0.19 * variation;
+-float seam = (1.0 - smoothstep(0.027, 0.238, abs(ribbon))) * bankSand;
+-float grit = smoothstep(0.18, 0.54, fineGrain + 0.31 * SandRough.r);
+-float shellChips = seam * grit * (1.0 - stones);
+-SurfaceColor *= lerp(float3(1.0, 1.0, 1.0), float3(0.68, 0.55, 0.46), seam * (1.0 - grit));
+-SurfaceColor += shellChips * float3(0.24, 0.20, 0.14);
+-float warmShelf = (1.0 - Region.y) * bankSand * (1.0 - gravel);
+-SurfaceColor += float3(0.055, 0.034, 0.015) * warmShelf * (0.36 + 0.64 * salt);
+-Gloss = lerp(Gloss, 0.40, shellChips);
+-Slope = normalize(float3(Slope.xy * (1.0 + shellChips * 0.68), Slope.z));
+-
+-float4 fines = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, p * 0.68, ddx(p) * 0.68, ddy(p) * 0.68);
+-float pebbles = bankSand * smoothstep(0.41, 0.75, fines.b + 0.28 * fines.a) * smoothstep(0.36, 0.68, outcrop.r + 0.23 * fines.r);
+-float glazeEdge = (1.0 - smoothstep(0.043, 0.141, abs(dampMargin - 0.202 - 0.21 * relief))) * bankSand;
+-SurfaceColor *= 1.0 - pebbles * 0.30 - glazeEdge * 0.12;
+-SurfaceColor += float3(0.16, 0.126, 0.081) * pebbles * fines.g;
+-Gloss = lerp(Gloss, 0.12, glazeEdge * 0.65);
+-
+-float humidFloor = forest * (1.0 - cliff) * nearLand * smoothstep(0.34, 0.69, outcrop.r + 0.17 * fines.r);
+-float shelterMoss = smoothstep(0.28, 0.77, fines.r + 0.14 * fines.b + 0.15 * Moisture);
+-SurfaceColor *= lerp(float3(1.0, 1.0, 1.0), lerp(float3(1.16, 0.93, 0.74), float3(0.66, 0.87, 0.58), shelterMoss), humidFloor);
++[branch] if (bankSand > 0.0)
++{
++    float ribbon = heightM - 0.46 - 0.51 * relief - 0.155 * spots - 0.19 * variation;
++    float seam = (1.0 - smoothstep(0.027, 0.238, abs(ribbon))) * bankSand;
++    float grit = smoothstep(0.18, 0.54, fineGrain + 0.31 * SandRough.r);
++    float shellChips = seam * grit * (1.0 - stones);
++    SurfaceColor *= lerp(float3(1.0, 1.0, 1.0), float3(0.68, 0.55, 0.46), seam * (1.0 - grit));
++    SurfaceColor += shellChips * float3(0.24, 0.20, 0.14);
++    float warmShelf = (1.0 - Region.y) * bankSand * (1.0 - gravel);
++    SurfaceColor += float3(0.055, 0.034, 0.015) * warmShelf * (0.36 + 0.64 * salt);
++    Gloss = lerp(Gloss, 0.40, shellChips);
++    Slope = normalize(float3(Slope.xy * (1.0 + shellChips * 0.68), Slope.z));
++}
++
+ SurfaceColor *= 1.0 - 0.18 * cliff * outcrop.g * (1.0 - canopyDistance);
+-Slope = normalize(Slope + float3(fines.ba - float2(0.33, 0.5), 0.0) * (0.20 * pebbles + 0.14 * humidFloor));
+-
+-// Ultra-sharp close-up forest floor: layered fallen leaves, fibrous rootlets, damp humus cavities & tufted moss
+-float closeForest = forest * (1.0 - cliff) * (1.0 - BankMask.b) * nearLand;
++
++float shelterMoss = 0.0;
++float nearForestNoCliff = forest * (1.0 - cliff) * nearLand;
++[branch] if (bankSand > 0.0 || nearForestNoCliff > 0.0)
++{
++    float4 fines = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, p * 0.68, dpDx * 0.68, dpDy * 0.68);
++    float pebbles = bankSand * smoothstep(0.41, 0.75, fines.b + 0.28 * fines.a) * smoothstep(0.36, 0.68, outcrop.r + 0.23 * fines.r);
++    float glazeEdge = (1.0 - smoothstep(0.043, 0.141, abs(dampMargin - 0.202 - 0.21 * relief))) * bankSand;
++    SurfaceColor *= 1.0 - pebbles * 0.30 - glazeEdge * 0.12;
++    SurfaceColor += float3(0.16, 0.126, 0.081) * pebbles * fines.g;
++    Gloss = lerp(Gloss, 0.12, glazeEdge * 0.65);
++
++    float humidFloor = nearForestNoCliff * smoothstep(0.34, 0.69, outcrop.r + 0.17 * fines.r);
++    shelterMoss = smoothstep(0.28, 0.77, fines.r + 0.14 * fines.b + 0.15 * Moisture);
++    SurfaceColor *= lerp(float3(1.0, 1.0, 1.0), lerp(float3(1.16, 0.93, 0.74), float3(0.66, 0.87, 0.58), shelterMoss), humidFloor);
++    Slope = normalize(Slope + float3(fines.ba - float2(0.33, 0.5), 0.0) * (0.20 * pebbles + 0.14 * humidFloor));
++}
++
++// Ultra-sharp close-up forest floor - precomputed rotated derivatives, skipped on beaches, cliffs, creek & distant terrain
++float closeForest = nearForestNoCliff * (1.0 - BankMask.b);
+ float2 rotMicro = float2(0.809 * p.x - 0.588 * p.y, 0.588 * p.x + 0.809 * p.y);
+-float4 microSoilA = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, p * 3.6, ddx(p) * 3.6, ddy(p) * 3.6);
+-float4 microSoilB = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, rotMicro * 8.4, ddx(rotMicro) * 8.4, ddy(rotMicro) * 8.4);
+-float humusGrain = microSoilA.r * 0.52 + microSoilB.g * 0.48;
+-float microCrevice = smoothstep(0.16, 0.58, humusGrain);
+-float mossTuft = smoothstep(0.52, 0.82, microSoilA.g + 0.38 * microSoilB.r) * (0.45 + 0.55 * shelterMoss);
+-float fallenLeaf = smoothstep(0.64, 0.90, microSoilB.a + 0.24 * microSoilA.b);
+-// Fine surface rootlets winding across forest dirt
+-float rootWave = abs(sin(p.x * 5.8 + 1.6 * sin(p.y * 3.4) + 0.7 * microSoilA.r) + cos(p.y * 6.4 - 1.4 * cos(p.x * 2.9)));
+-float rootlet = ultraNear * closeForest * (1.0 - smoothstep(0.02, 0.11, rootWave)) * smoothstep(0.32, 0.72, microSoilA.b + 0.25 * rockField);
+-
+-SurfaceColor *= lerp(1.0, 0.68 + 0.58 * microCrevice, closeForest * 0.82);
+-SurfaceColor = lerp(SurfaceColor, float3(0.048, 0.118, 0.032) * (0.68 + 0.64 * microSoilB.g), closeForest * mossTuft * 0.58);
+-SurfaceColor = lerp(SurfaceColor, float3(0.21, 0.138, 0.068) * (0.72 + 0.56 * microSoilA.r), closeForest * fallenLeaf * 0.52);
+-SurfaceColor = lerp(SurfaceColor, float3(0.16, 0.105, 0.058) * (0.75 + 0.45 * microSoilB.r), rootlet * 0.72);
+-float2 microGrad = float2(microSoilB.r - microSoilA.r, microSoilB.g - microSoilA.b) * 1.35;
+-Slope = normalize(Slope + float3(microGrad * closeForest * 0.58 + float2(rootlet * 0.28, -rootlet * 0.22), 0.0));
+-Gloss = lerp(Gloss, clamp(0.88 - 0.34 * microCrevice - 0.26 * Moisture, 0.30, 0.94), closeForest * 0.58);
+-Gloss = lerp(Gloss, 0.90, closeForest * mossTuft * 0.55);
+-AmbientOcc = saturate(AmbientOcc * lerp(1.0, 0.62 + 0.38 * microCrevice, closeForest * 0.72) * (1.0 - 0.26 * rootlet));
++float2 dRotDx = float2(0.809 * dpDx.x - 0.588 * dpDx.y, 0.588 * dpDx.x + 0.809 * dpDx.y);
++float2 dRotDy = float2(0.809 * dpDy.x - 0.588 * dpDy.y, 0.588 * dpDy.x + 0.809 * dpDy.y);
++[branch] if (closeForest > 0.0)
++{
++    float4 microSoilA = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, p * 3.6, dpDx * 3.6, dpDy * 3.6);
++    float4 microSoilB = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, rotMicro * 8.4, dRotDx * 8.4, dRotDy * 8.4);
++    float humusGrain = microSoilA.r * 0.52 + microSoilB.g * 0.48;
++    float microCrevice = smoothstep(0.16, 0.58, humusGrain);
++    float mossTuft = smoothstep(0.52, 0.82, microSoilA.g + 0.38 * microSoilB.r) * (0.45 + 0.55 * shelterMoss);
++    float fallenLeaf = smoothstep(0.64, 0.90, microSoilB.a + 0.24 * microSoilA.b);
++    float rootWave = abs(sin(p.x * 5.8 + 1.6 * sin(p.y * 3.4) + 0.7 * microSoilA.r) + cos(p.y * 6.4 - 1.4 * cos(p.x * 2.9)));
++    float rootlet = ultraNear * closeForest * (1.0 - smoothstep(0.02, 0.11, rootWave)) * smoothstep(0.32, 0.72, microSoilA.b + 0.25 * rockField);
++
++    SurfaceColor *= lerp(1.0, 0.68 + 0.58 * microCrevice, closeForest * 0.82);
++    SurfaceColor = lerp(SurfaceColor, float3(0.048, 0.118, 0.032) * (0.68 + 0.64 * microSoilB.g), closeForest * mossTuft * 0.58);
++    SurfaceColor = lerp(SurfaceColor, float3(0.21, 0.138, 0.068) * (0.72 + 0.56 * microSoilA.r), closeForest * fallenLeaf * 0.52);
++    SurfaceColor = lerp(SurfaceColor, float3(0.16, 0.105, 0.058) * (0.75 + 0.45 * microSoilB.r), rootlet * 0.72);
++    float2 microGrad = float2(microSoilB.r - microSoilA.r, microSoilB.g - microSoilA.b) * 1.35;
++    Slope = normalize(Slope + float3(microGrad * closeForest * 0.58 + float2(rootlet * 0.28, -rootlet * 0.22), 0.0));
++    Gloss = lerp(Gloss, clamp(0.88 - 0.34 * microCrevice - 0.26 * Moisture, 0.30, 0.94), closeForest * 0.58);
++    Gloss = lerp(Gloss, 0.90, closeForest * mossTuft * 0.55);
++    AmbientOcc = saturate(AmbientOcc * lerp(1.0, 0.62 + 0.38 * microCrevice, closeForest * 0.72) * (1.0 - 0.26 * rootlet));
++}
+ 
+ // Specular boost on glossy wet sand and wet waterfall cliffs for rich sky reflections
+ float SpecOut = lerp(0.42, 0.64, saturate(wetGlaze * (1.0 - forest) + cliffWet + quartzGlint * 0.5));
+diff --git a/Source/OceanSurvivalEditor/Shading/V16/LandscapeRVT.hlsl b/Source/OceanSurvivalEditor/Shading/V16/LandscapeRVT.hlsl
+--- a/Source/OceanSurvivalEditor/Shading/V16/LandscapeRVT.hlsl
++++ b/Source/OceanSurvivalEditor/Shading/V16/LandscapeRVT.hlsl
+@@ -1,12 +1,14 @@
+-// Photorealistic Landscape + Ultra Micro-Detail Ground + RVT Writer Material for L_BinhMinh_PCG_Test (v18)
++// Photorealistic Landscape + Ultra Micro-Detail Ground + RVT Writer Material for L_BinhMinh_PCG_Test (v18 + PerfFab T2)
+ float2 pM = WorldCM.xy * 0.01;
+ float heightM = WorldCM.z * 0.01;
+ float upZ = saturate(NormalWS.z);
+ float AmbientOcc = 1.0;
+ 
+ float2 p = pM * 1.0;
++float2 dpDx = ddx(p);
++float2 dpDy = ddy(p);
+ float spots = sin(0.87 * p.x + 0.62 * sin(1.7 * p.y)) + cos(0.84 * p.y + sin(1.2 * p.x));
+-float4 outcrop = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, p * 0.042, ddx(p) * 0.042, ddy(p) * 0.042);
++float4 outcrop = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, p * 0.042, dpDx * 0.042, dpDy * 0.042);
+ float rockField = saturate(outcrop.r * 1.1 - 0.05 + 0.09 * (outcrop.b - 0.35));
+ 
+ // Reconstruct Binh Minh main & bypass forest trail + creek proximity analytically in metres
+@@ -48,7 +50,7 @@
+ SurfaceColor *= lerp(1.0, 0.58, bankWet * (1.0 - trailMask * 0.6));
+ SurfaceColor *= 0.90 + 0.18 * rockField;
+ 
+-float pxFoot = max(length(ddx(p)), length(ddy(p)));
++float pxFoot = max(length(dpDx), length(dpDy));
+ float nearLand = 1.0 - smoothstep(0.015, 0.12, pxFoot);
+ float ultraNear = 1.0 - smoothstep(0.005, 0.045, pxFoot);
+ 
+@@ -57,23 +59,28 @@
+ float3 DetailNormal = lerp(lerp(SoilBumpDetail, SandBumpDetail, max(sandLow, trailMask * 0.5)), RockBumpDetail, max(cliff, gravel * 0.8));
+ Slope = normalize(float3(Slope.xy + DetailNormal.xy * (0.48 * nearLand + 0.22 * ultraNear), Slope.z));
+ 
+-// Close-up micro-humus, embedded pebbles, surface rootlets & tufted moss
++// Close-up micro-humus, embedded pebbles, surface rootlets & tufted moss (branch-guarded when closeFloor == 0)
+ float closeFloor = nearLand * (1.0 - cliff) * (1.0 - sandLow);
+ float2 rotMicro = float2(0.809 * p.x - 0.588 * p.y, 0.588 * p.x + 0.809 * p.y);
+-float4 microA = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, p * 3.6, ddx(p) * 3.6, ddy(p) * 3.6);
+-float4 microB = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, rotMicro * 8.4, ddx(rotMicro) * 8.4, ddy(rotMicro) * 8.4);
+-float humus = smoothstep(0.16, 0.58, microA.r * 0.52 + microB.g * 0.48);
+-float mossFleck = smoothstep(0.52, 0.82, microA.g + 0.38 * microB.r) * (1.0 - trailMask);
+-float leafBit = smoothstep(0.66, 0.90, microB.a + 0.22 * microA.b);
+-float rootWave = abs(sin(p.x * 5.8 + 1.6 * sin(p.y * 3.4) + 0.7 * microA.r) + cos(p.y * 6.4 - 1.4 * cos(p.x * 2.9)));
+-float rootlet = ultraNear * closeFloor * (1.0 - trailMask * 0.65) * (1.0 - smoothstep(0.02, 0.11, rootWave)) * smoothstep(0.34, 0.74, microA.b + 0.24 * rockField);
++float2 dRotDx = float2(0.809 * dpDx.x - 0.588 * dpDx.y, 0.588 * dpDx.x + 0.809 * dpDx.y);
++float2 dRotDy = float2(0.809 * dpDy.x - 0.588 * dpDy.y, 0.588 * dpDy.x + 0.809 * dpDy.y);
++[branch] if (closeFloor > 0.0)
++{
++    float4 microA = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, p * 3.6, dpDx * 3.6, dpDy * 3.6);
++    float4 microB = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, rotMicro * 8.4, dRotDx * 8.4, dRotDy * 8.4);
++    float humus = smoothstep(0.16, 0.58, microA.r * 0.52 + microB.g * 0.48);
++    float mossFleck = smoothstep(0.52, 0.82, microA.g + 0.38 * microB.r) * (1.0 - trailMask);
++    float leafBit = smoothstep(0.66, 0.90, microB.a + 0.22 * microA.b);
++    float rootWave = abs(sin(p.x * 5.8 + 1.6 * sin(p.y * 3.4) + 0.7 * microA.r) + cos(p.y * 6.4 - 1.4 * cos(p.x * 2.9)));
++    float rootlet = ultraNear * closeFloor * (1.0 - trailMask * 0.65) * (1.0 - smoothstep(0.02, 0.11, rootWave)) * smoothstep(0.34, 0.74, microA.b + 0.24 * rockField);
+ 
+-SurfaceColor *= lerp(1.0, 0.70 + 0.54 * humus, closeFloor * 0.80);
+-SurfaceColor = lerp(SurfaceColor, float3(0.050, 0.120, 0.034), closeFloor * mossFleck * 0.52);
+-SurfaceColor = lerp(SurfaceColor, float3(0.20, 0.135, 0.068), closeFloor * leafBit * 0.44);
+-SurfaceColor = lerp(SurfaceColor, float3(0.155, 0.102, 0.056), rootlet * 0.68);
+-Slope = normalize(Slope + float3((microB.rg - microA.rb) * closeFloor * 0.56 + float2(rootlet * 0.26, -rootlet * 0.20), 0.0));
+-AmbientOcc = saturate(lerp(1.0, 0.62 + 0.38 * humus, closeFloor * 0.72) * (1.0 - 0.24 * rootlet));
++    SurfaceColor *= lerp(1.0, 0.70 + 0.54 * humus, closeFloor * 0.80);
++    SurfaceColor = lerp(SurfaceColor, float3(0.050, 0.120, 0.034), closeFloor * mossFleck * 0.52);
++    SurfaceColor = lerp(SurfaceColor, float3(0.20, 0.135, 0.068), closeFloor * leafBit * 0.44);
++    SurfaceColor = lerp(SurfaceColor, float3(0.155, 0.102, 0.056), rootlet * 0.68);
++    Slope = normalize(Slope + float3((microB.rg - microA.rb) * closeFloor * 0.56 + float2(rootlet * 0.26, -rootlet * 0.20), 0.0));
++    AmbientOcc = saturate(lerp(1.0, 0.62 + 0.38 * humus, closeFloor * 0.72) * (1.0 - 0.24 * rootlet));
++}
+ 
+ float Gloss = lerp(clamp(SoilRough.r, 0.62, 0.92), clamp(MudRough.r, 0.45, 0.85), dampFloor * 0.5);
+ Gloss = lerp(Gloss, 0.76, trailMask);
+diff --git a/Source/OceanSurvivalEditor/Shading/V16/Flow16.hlsl b/Source/OceanSurvivalEditor/Shading/V16/Flow16.hlsl
+--- a/Source/OceanSurvivalEditor/Shading/V16/Flow16.hlsl
++++ b/Source/OceanSurvivalEditor/Shading/V16/Flow16.hlsl
+@@ -1,4 +1,5 @@
+-// Photorealistic Creek, Thac May Waterfall Curtains & Dense Volumetric-Feel Soft Mist (Spec Ch.6)
++// Photorealistic Creek, Thac May Waterfall Curtains & Dense Volumetric-Feel Soft Mist (Spec Ch.6 + PerfFab T3)
++// Skips SurfAtlas fetch on mist/splash/rain, skips 4-octave integer-hash noise on splash/rain, and guards inactive eddy/footstep/rain paths.
+ float kind = Attrib.x;
+ float t = PhaseSeconds;
+ float2 uv = Coord;
+@@ -9,263 +10,280 @@
+ float3 Slope = float3(0.0, 0.0, 1.0);
+ float Gloss = 0.24;
+ float Alpha = 0.68;
+-float2 p;
+ 
+ float travelV = kind < 0.5 ? Field.y : uv.y;
+ float2 track = float2(0.32 * uv.x + 0.013 * t, 0.47 * (travelV + t));
+-float4 bubbleMap = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, track, ddx(track), ddy(track));
+-
+-if (kind < 0.5)
++float2 trackDx = ddx(track);
++float2 trackDy = ddy(track);
++
++// Kind 4: Rainfall streaks (never uses SurfAtlas or 4-octave noise)
++[branch] if (kind > 3.5)
+ {
+-    float2 pool = float2(uv.x, uv.y - 112.6);
+-    float2 recirculate = 0.0;
+-    [unroll] for (int cell = 0; cell < 2; ++cell)
+-    {
+-        float side = cell == 0 ? -1.0 : 1.0;
+-        float2 r = pool - float2(side * 1.97, side * 0.61);
+-        float falloff = exp2(-dot(r, r) * 0.77);
+-        float a = falloff * side * (2.68 + 0.4 * sin(1.07 * t + side));
+-        recirculate += float2(r.x * (cos(a) - 1.0) - r.y * sin(a), r.y * (cos(a) - 1.0) + r.x * sin(a));
+-    }
+-    p = float2(uv.x, Field.y + t) + recirculate;
+-    p.x += 0.084 * sin(4.6 * p.y + uv.x * 3.2) + 0.046 * cos(3.3 * uv.x - 2.13 * t + uv.y);
+-    p.y += 0.089 * cos(5.1 * uv.x + 3.1 * p.y) + 0.041 * sin(p.y * 5.6 - 2.2 * uv.x);
+-    p *= float2(2.64, 1.83);
++    SurfaceColor = float3(0.92, 0.97, 1.0);
++    Glow = float3(0.76, 0.88, 0.96) * (0.42 + 0.58 * Beam);
++    Alpha = Rainfall * 0.16 * foam * saturate(4.0 * uv.y * (1.0 - uv.y)) * (1.0 - abs(2.0 * uv.x - 1.0));
++    Gloss = 0.72;
+ }
+-else if (kind < 1.5)
++// Kind 3: Ballistic splash droplets (never uses SurfAtlas or 4-octave noise)
++else if (kind >= 2.5)
+ {
+-    p = float2(uv.x * 13.5, (uv.y + t) * 10.2);
+-    p.x += 0.43 * sin(uv.y * 6.3 + uv.x * 7.0 + t * 1.36) + 0.29 * cos(uv.y * 16.0 + uv.x * 14.0 - t * 2.0);
+-    p.y += 0.13 * sin(uv.x * 32.0 + uv.y * 11.0 + t * 8.3);
++    float2 cloud = uv - 0.5;
++    float fade = saturate(1.0 - dot(cloud, cloud) * 4.0);
++    Gloss = 0.14;
++    Alpha = saturate(fade * fade * 0.92 * SprayScale) * smoothstep(0.0, 5.0, BottomZ - SurfaceZ);
+ }
+ else
+ {
+-    p = uv * 3.4 + float2(foam + 0.18 * t, foam * 0.7 - 0.56 * t);
+-}
+-
+-float detail = 0.0;
+-float a = 0.53;
+-[unroll] for (int i = 0; i < 4; ++i)
+-{
+-    float2 f = frac(p);
+-    f = f * f * (3.0 - 2.0 * f);
+-    uint2 ij = uint2(int2(floor(p)));
+-    uint4 noiseBits = ij.x * 1597334677u + ij.y * 3812015801u + uint4(0u, 1597334677u, 3812015801u, 1114383182u);
+-    noiseBits ^= noiseBits >> 16;
+-    noiseBits *= 2246822519u;
+-    noiseBits ^= noiseBits >> 13;
+-    noiseBits *= 3266489917u;
+-    noiseBits ^= noiseBits >> 16;
+-    float4 hh = float4(noiseBits >> 8) * (1.0 / 16777216.0);
+-    detail += a * lerp(lerp(hh.x, hh.y, f.x), lerp(hh.z, hh.w, f.x), f.y);
+-    p = p * 2.037 + float2(0.16, -0.18) * t;
+-    a *= 0.51;
+-}
+-float2 rate = clamp(float2(ddx(detail), ddy(detail)) * 6.0, -0.44, 0.44);
+-
+-// Kind 0: Mountain creek & plunge pool surface
+-if (kind < 0.5)
+-{
+-    float path = max(0.0, (BottomZ - SurfaceZ) * 0.01);
+-    float depth = min(Field.x, path * max(0.14, abs(Gaze.z)));
+-    float shoal = 1.0 - smoothstep(0.042, 0.297, path);
+-    float shallow = 1.0 - smoothstep(0.03, 0.35, depth);
+-    float transit = Field.y + t;
+-    float2 ripple = 0.0;
+-    float rings = 0.0;
+-    [unroll] for (int j = 0; j < 2; j++)
+-    {
+-        float2 diff = XY - (j == 0 ? float2(FootX, FootY) : float2(LastX, LastY));
+-        float age = j == 0 ? FootAge : LastAge;
+-        float power = j == 0 ? FootPower : LastPower;
+-        diff.x -= 0.38 * age;
+-        float dist = length(diff);
+-        float delta = dist - age * 1.32;
+-        float crest = exp2(-44.0 * delta * delta) * power * saturate(1.0 - age * 0.72);
+-        ripple += float2(diff.y, -diff.x) / max(0.03, dist) * (0.46 * crest * cos(39.0 * delta));
+-        rings += crest * smoothstep(0.47, 0.94, detail + 0.33 * sin(39.0 * delta));
+-    }
+-    float shear = smoothstep(0.055, 0.79, foam);
+-    float phase = uv.x * 5.8 + transit * 6.04 + detail * 4.6;
+-    float2 chop = float2(sin(phase) + 0.57 * cos(13.8 * transit + uv.x * 4.9),
+-                         cos(7.4 * transit - uv.x * 6.2 + detail * 5.8));
+-    float2 gradient = (chop * (0.023 + 0.078 * shear) + rate * (0.061 + 0.174 * shear) + ripple);
+-    float2 seamUV = float2(uv.x * 11.0 + 2.3 * detail, transit * 2.84 - 0.81 * detail);
+-    float seam = sin(seamUV.x + 1.19 * cos(seamUV.y) + 0.48 * sin(1.36 * seamUV.y));
+-    float drift = smoothstep(0.03, 0.17, depth) * (1.0 - smoothstep(0.25, 0.69, depth));
+-    gradient += float2(seam, 0.55 * chop.x) * (0.021 + 0.051 * shear) * drift;
+-    float fresnel = pow(1.0 - saturate(abs(dot(Gaze, normalize(float3(gradient.yx, 1.0))))), 4.35);
+-    float fold = 0.5 + 0.5 * sin(4.1 * uv.x + 1.72 * transit + 4.56 * detail);
+-    float fleck = smoothstep(0.571, 0.85, detail + 0.103 * fold + 0.034 * chop.x);
+-    float churn = smoothstep(0.32, 0.84, foam + 0.166 * chop.y) * smoothstep(0.34, 0.746, detail);
+-    float broken = smoothstep(-0.51, 0.57, sin(15.0 * transit + chop.x * 2.8 + 11.0 * uv.x) + 0.8 * chop.y);
+-    float2 spindrift = float2(uv.x * 26.0 + 0.97 * chop.y, transit * 9.0 - 2.3 * detail);
+-    float strands = abs(sin(spindrift.x + 1.37 * cos(spindrift.y) + 2.86 * detail));
+-    float bubbles = (1.0 - smoothstep(0.016, 0.28, strands)) * smoothstep(0.4, 0.77, detail + 0.21 * broken);
+-    float lace = saturate((0.27 + 0.36 * broken) * churn + (0.37 + 0.29 * broken) * fleck * shear + 0.69 * rings + 0.43 * shear * bubbles);
+-    gradient += float2(chop.y, -chop.x) * (0.026 + 0.036 * shear) * sin(12.0 * transit + 4.36 * detail);
+-
+-    float2 offset = float2(uv.x + 0.19 * sin(uv.y + 2.4 * t), uv.y - 115.2);
+-    float radius = length(offset);
+-    float reach = exp2(-radius * radius * 0.084) * smoothstep(0.07, 0.32, depth);
+-    float ringPhase = radius * 13.4 - 19.7 * t + 3.72 * detail;
+-    gradient += offset.yx / max(0.1, radius) * reach * (0.117 * cos(ringPhase) + 0.051 * cos(1.67 * ringPhase));
+-    float aeration = reach * smoothstep(0.41, 0.79, detail + 0.115 * cos(ringPhase)) * (0.22 + 0.92 * shear);
+-    lace = saturate(lace * (0.83 + 0.19 * fold) + 0.65 * aeration);
+-
+-    float laceEdge = 1.0 - smoothstep(0.021, 0.23, abs(seam - 0.45 * chop.y));
+-    lace = saturate(lace * (0.81 + 0.19 * reach) + shear * drift * laceEdge * (0.17 + 0.34 * fleck));
+-    float wakeLine = sin(17.3 * uv.x + 2.3 * chop.x + 3.41 * detail + 0.67 * sin(transit * 4.5));
+-    float bankEdge = 1.0 - smoothstep(0.14, 0.7, abs(wakeLine));
+-    float threadMask = smoothstep(0.48, 0.83, detail + 0.17 * chop.y) * shear;
+-    lace = saturate(lace * (0.78 + 0.19 * broken + 0.2 * reach) + 0.39 * bankEdge * threadMask);
+-    gradient += float2(wakeLine, cos(33.0 * transit + 4.6 * detail)) * (0.014 + 0.042 * shear) * (0.51 + 0.49 * fleck);
+-
+-    float crestBand = smoothstep(0.055, 0.14, depth) * (1.0 - smoothstep(0.16, 0.29, depth));
+-    float bubblesAtRock = smoothstep(0.48, 0.81, detail + 0.084 * chop.y + 0.11 * broken) * shear;
+-    lace *= 0.61 + 0.32 * shear + 0.11 * reach;
+-    lace = saturate(lace + (0.36 * shoal + 0.18 * crestBand) * bubblesAtRock);
+-    float eddy = saturate(0.46 + 0.27 * chop.x + 0.26 * chop.y + 0.22 * wakeLine);
+-    lace *= 1.0 - 0.37 * eddy * (1.0 - reach) * (1.0 - shoal);
+-
+-    float boil = reach * smoothstep(0.50, 0.90, foam) * smoothstep(0.22, 0.64, detail + 0.14 * fold);
+-    float sprayMask = saturate(0.62 * bubbleMap.r + 0.42 * bubbleMap.g + 0.37 * bubbleMap.a);
+-    lace = lerp(lace, 1.0, boil * (0.60 + 0.40 * sprayMask));
+-    lace *= saturate(0.94 + 0.35 * sprayMask - 0.40 * bubbleMap.b);
+-    gradient += float2(bubbleMap.a - 0.5, bubbleMap.b - 0.32) * (0.021 + 0.058 * boil);
+-    gradient *= 0.83 + 0.14 * shear;
+-
+-    float sediment = 1.0 - exp(-1.28 * depth);
+-    float3 clearWater = lerp(float3(0.036, 0.155, 0.122), float3(0.004, 0.068, 0.060), sediment);
+-    float3 sky = float3(0.082, 0.138, 0.165) * fresnel + float3(0.012, 0.052, 0.032) * fold * fold;
+-    SurfaceColor = lerp(clearWater * (0.80 + 0.32 * detail) + sky, whitewater * 0.94, lace);
+-    float3 sunRay = float3(SunNorth, SunEast, SunHeight);
+-    float glint = pow(saturate(dot(reflect(-Gaze, normalize(float3(gradient.yx, 1.0))), sunRay)), 220.0);
+-    SurfaceColor += Beam * glint * float3(0.55, 0.48, 0.32) * (1.0 - lace);
+-    SurfaceColor += float3(0.004, 0.044, 0.040) * reach * (1.0 - lace);
+-    Slope = normalize(float3(gradient, 1.0));
+-    Gloss = lerp(0.065 + 0.038 * detail, 0.44, lace);
+-
+-    float waterLens = abs(chop.x + 0.64 * chop.y + 0.63 * sin(9.5 * transit - 11.6 * uv.x));
+-    SurfaceColor += float3(0.046, 0.108, 0.062) * (1.0 - smoothstep(0.024, 0.23, waterLens)) * shallow * (1.0 - lace) * Beam;
+-    Alpha = saturate((0.053 + 0.194 * sediment) / max(0.3, WaterClarity) + 0.32 * fresnel + 0.88 * lace + 0.14 * rings);
+-    Alpha *= smoothstep(0.0, 0.041, depth) * smoothstep(0.0, 0.069, path);
+-}
+-// Kind 1: Thac May falling waterfall ribbons & aerated spray sheets
+-else if (kind < 1.5)
+-{
+-    float flight = -uv.y;
+-    float broken = smoothstep(0.32, 2.18, flight);
+-    float bead = 0.5 + 0.5 * sin((uv.y + t) * 131.0 + 19.14 * detail + uv.x * 47.0);
+-    float burst = 0.5 + 0.5 * sin((uv.y + t) * 16.1 + Field.x + 4.2 * detail);
+-    float fibre = 0.5 + 0.5 * sin(74.0 * uv.x + 6.0 * detail + 1.3 * sin(11.0 * uv.x + 4.6 * (t + uv.y)));
+-    float billow = 0.5 + 0.5 * sin(25.0 * (uv.y + t) + 4.1 * detail + uv.x * 5.2);
+-    float veil = saturate(detail + 0.19 * (fibre - 0.5) + 0.11 * broken + 0.15 * (billow - 0.5));
+-    float froth = smoothstep(0.24, 0.76, veil + 0.14 * broken);
+-    float air = smoothstep(0.06 + 0.18 * broken, 0.42 + 0.15 * broken, veil + 0.071 * sin(21.0 * uv.x + 0.9 * t));
+-
+-    SurfaceColor = lerp(float3(0.058, 0.225, 0.220), float3(0.84, 0.90, 0.94) * (0.58 + 0.52 * detail + 0.24 * fibre + 0.22 * billow), froth);
+-    Slope = normalize(float3(0.22 * sin(uv.x * 23.0 + 8.0 * detail + 0.88 * t) + rate.x, 0.41 * rate.y, 1.0));
+-    Gloss = 0.09 + 0.36 * froth;
+-    SurfaceColor *= 0.84 + 0.22 * bead + 0.13 * burst;
+-
+-    float torn = lerp(1.0, smoothstep(0.31, 0.64, veil + 0.05 * fibre), broken * 0.94);
+-    torn *= 1.0 - 0.36 * smoothstep(1.84, 2.29, flight);
+-    torn *= 1.0 - broken * 0.44 * (1.0 - burst) * (1.0 - bead);
+-    float pulse = 0.5 + 0.5 * sin((uv.y + t) * 4.7 + 1.67 * Field.x + detail * 3.1);
+-    float gap = smoothstep(0.17, 0.58, detail + 0.176 * pulse + 0.086 * burst);
+-    SurfaceColor *= lerp(float3(0.65, 0.83, 0.85), float3(1.02, 1.00, 0.98), 0.44 * froth + 0.56 * broken);
+-
+-    float cascade = uv.x * 147.0 + 2.27 * sin((uv.y + t) * 4.6 + Field.x) + 7.43 * detail;
+-    float sprayThread = pow(saturate(0.5 + 0.5 * sin(cascade)), 4.0);
+-    float strands = lerp(0.69 + 0.32 * fibre, 0.51 + 0.49 * burst + 0.34 * sprayThread, broken);
+-    SurfaceColor *= float3(1.10, 1.04, 0.98) * (0.94 + 0.21 * sprayThread + 0.11 * burst);
+-    Alpha = saturate(foam * air * (0.44 + 0.55 * froth) * torn * (0.50 + 0.51 * gap) * strands);
+-
+-    float travelTime = t + uv.y;
+-    float vein = uv.x * 18.3 + 0.84 * sin(4.3 * travelTime + Field.x) + 0.54 * sin(uv.x * 7.0 + travelTime * 6.6);
+-    float thread = exp2(-8.7 * abs(sin(vein + 2.04 * detail)));
+-    float burstEdge = smoothstep(0.31, 0.79, detail + 0.16 * billow - 0.13 * burst);
+-    Alpha *= lerp(0.93, 1.0, air) * (0.7 + 0.3 * burstEdge + 0.26 * thread);
+-    Alpha += foam * (0.16 * broken * sprayThread * gap + 0.29 * thread * burstEdge) * (1.0 - Alpha);
+-    SurfaceColor *= 0.91 + 0.095 * burstEdge + 0.19 * thread;
+-
+-    float bank = uv.x * 9.7 + 1.31 * sin(uv.x * 4.1 + Field.x) + 0.78 * sin(3.15 * travelTime + 0.6 * Field.x);
+-    float tongue = smoothstep(-0.68, 0.77, cos(bank + 1.37 * detail));
+-    float shred = broken * smoothstep(0.22, 0.81, detail + 0.15 * burst + 0.15 * thread);
+-    float density = lerp(0.46, 1.23, tongue) * (0.79 + 0.27 * shred + 0.22 * fibre);
+-    Alpha = saturate(Alpha * lerp(0.95, density, smoothstep(0.04, 0.98, flight)) + foam * shred * (0.068 + 0.16 * sprayThread) * (1.0 - Alpha));
+-    SurfaceColor *= lerp(float3(0.77, 0.89, 0.93), float3(1.12, 1.09, 1.03), tongue);
+-
+-    float sprayRibbon = sin(31.0 * uv.x + 2.17 * detail + 1.84 * sin(9.2 * uv.x + 3.6 * travelTime));
+-    float diffuseJet = smoothstep(0.43, 0.86, detail + 0.15 * sprayRibbon - 0.12 * fibre);
+-    float silver = pow(saturate(0.5 + 0.5 * sprayRibbon), 5.0) * smoothstep(0.24, 0.60, veil);
+-    float prismatic = Beam * pow(saturate(dot(-Gaze, float3(SunNorth, SunEast, SunHeight))), 2.2);
+-    float loose = broken * gap * foam;
+-    Alpha = saturate(Alpha * (0.78 + 0.22 * diffuseJet + 0.15 * silver) + loose * (0.13 * diffuseJet + 0.09 * silver) * (1.0 - Alpha));
+-    SurfaceColor *= lerp(float3(0.70, 0.88, 0.92), float3(1.15, 1.12, 1.10), saturate(0.6 * diffuseJet + 0.32 * burst + 0.23 * silver));
+-    SurfaceColor += float3(0.34, 0.29, 0.21) * prismatic * silver;
+-
+-    float above = Field.y + 0.114 * (detail - 0.48) + 0.071 * burst;
+-    float impact = 1.0 - smoothstep(0.0, 1.15, above);
+-    float jetCore = smoothstep(0.19, 0.83, 0.57 * thread + 0.59 * froth + 0.22 * burst);
+-    float brokenThread = smoothstep(0.35, 0.77, bubbleMap.r + 0.26 * bubbleMap.g + 0.11 * burst);
+-    float splitJet = broken * (0.19 + 0.71 * brokenThread + 0.12 * fibre);
+-    SurfaceColor = lerp(SurfaceColor, whitewater * (0.88 + 0.34 * bead), splitJet * 0.30);
+-    Alpha *= 0.89 + 0.21 * brokenThread;
+-    float gaps = broken * (1.0 - jetCore) * (1.0 - impact);
+-    Alpha *= 1.0 - 0.31 * gaps;
+-
+-    float splashMist = saturate(0.78 * impact + 0.24 * burst) * impact * gap;
+-    Alpha += 0.34 * splashMist * (1.0 - Alpha) * saturate(SprayScale);
+-    SurfaceColor += float3(0.22, 0.24, 0.23) * splashMist;
+-    Alpha *= smoothstep(-0.015, 0.165, above);
+-    Alpha *= smoothstep(0.0, 12.0, BottomZ - SurfaceZ);
+-    SurfaceColor = lerp(SurfaceColor, whitewater * (0.90 + 0.42 * detail), impact * 0.58);
+-    Gloss = lerp(Gloss, 0.34, thread);
+-}
+-// Kind 2: Volumetric-feel soft waterfall mist plumes / Kind 3: Ballistic splash droplets
+-else
+-{
+-    float2 cloud = uv - 0.5;
+-    float fade = saturate(1.0 - dot(cloud, cloud) * 4.0);
+-    if (kind < 2.5)
+-    {
++    float2 p;
++    if (kind < 0.5)
++    {
++        float2 recirculate = 0.0;
++        [branch] if (abs(uv.y - 112.6) < 9.5)
++        {
++            float2 pool = float2(uv.x, uv.y - 112.6);
++            [unroll] for (int cell = 0; cell < 2; ++cell)
++            {
++                float side = cell == 0 ? -1.0 : 1.0;
++                float2 r = pool - float2(side * 1.97, side * 0.61);
++                float falloff = exp2(-dot(r, r) * 0.77);
++                float a = falloff * side * (2.68 + 0.4 * sin(1.07 * t + side));
++                recirculate += float2(r.x * (cos(a) - 1.0) - r.y * sin(a), r.y * (cos(a) - 1.0) + r.x * sin(a));
++            }
++        }
++        p = float2(uv.x, Field.y + t) + recirculate;
++        p.x += 0.084 * sin(4.6 * p.y + uv.x * 3.2) + 0.046 * cos(3.3 * uv.x - 2.13 * t + uv.y);
++        p.y += 0.089 * cos(5.1 * uv.x + 3.1 * p.y) + 0.041 * sin(p.y * 5.6 - 2.2 * uv.x);
++        p *= float2(2.64, 1.83);
++    }
++    else if (kind < 1.5)
++    {
++        p = float2(uv.x * 13.5, (uv.y + t) * 10.2);
++        p.x += 0.43 * sin(uv.y * 6.3 + uv.x * 7.0 + t * 1.36) + 0.29 * cos(uv.y * 16.0 + uv.x * 14.0 - t * 2.0);
++        p.y += 0.13 * sin(uv.x * 32.0 + uv.y * 11.0 + t * 8.3);
++    }
++    else
++    {
++        p = uv * 3.4 + float2(foam + 0.18 * t, foam * 0.7 - 0.56 * t);
++    }
++
++    float detail = 0.0;
++    float a = 0.53;
++    [unroll] for (int i = 0; i < 4; ++i)
++    {
++        float2 f = frac(p);
++        f = f * f * (3.0 - 2.0 * f);
++        uint2 ij = uint2(int2(floor(p)));
++        uint4 noiseBits = ij.x * 1597334677u + ij.y * 3812015801u + uint4(0u, 1597334677u, 3812015801u, 1114383182u);
++        noiseBits ^= noiseBits >> 16;
++        noiseBits *= 2246822519u;
++        noiseBits ^= noiseBits >> 13;
++        noiseBits *= 3266489917u;
++        noiseBits ^= noiseBits >> 16;
++        float4 hh = float4(noiseBits >> 8) * (1.0 / 16777216.0);
++        detail += a * lerp(lerp(hh.x, hh.y, f.x), lerp(hh.z, hh.w, f.x), f.y);
++        p = p * 2.037 + float2(0.16, -0.18) * t;
++        a *= 0.51;
++    }
++
++    // Kind 0 & Kind 1 consume bubbleMap and screen-space rate derivatives; Kind 2 (mist) does not.
++    if (kind < 1.5)
++    {
++        float4 bubbleMap = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, track, trackDx, trackDy);
++        float2 rate = clamp(float2(ddx(detail), ddy(detail)) * 6.0, -0.44, 0.44);
++
++        // Kind 0: Mountain creek & plunge pool surface
++        if (kind < 0.5)
++        {
++            float path = max(0.0, (BottomZ - SurfaceZ) * 0.01);
++            float depth = min(Field.x, path * max(0.14, abs(Gaze.z)));
++            float shoal = 1.0 - smoothstep(0.042, 0.297, path);
++            float shallow = 1.0 - smoothstep(0.03, 0.35, depth);
++            float transit = Field.y + t;
++            float2 ripple = 0.0;
++            float rings = 0.0;
++            [branch] if (FootPower > 0.0001 || LastPower > 0.0001)
++            {
++                [unroll] for (int j = 0; j < 2; j++)
++                {
++                    float2 diff = XY - (j == 0 ? float2(FootX, FootY) : float2(LastX, LastY));
++                    float age = j == 0 ? FootAge : LastAge;
++                    float power = j == 0 ? FootPower : LastPower;
++                    diff.x -= 0.38 * age;
++                    float dist = length(diff);
++                    float delta = dist - age * 1.32;
++                    float crest = exp2(-44.0 * delta * delta) * power * saturate(1.0 - age * 0.72);
++                    ripple += float2(diff.y, -diff.x) / max(0.03, dist) * (0.46 * crest * cos(39.0 * delta));
++                    rings += crest * smoothstep(0.47, 0.94, detail + 0.33 * sin(39.0 * delta));
++                }
++            }
++            float shear = smoothstep(0.055, 0.79, foam);
++            float phase = uv.x * 5.8 + transit * 6.04 + detail * 4.6;
++            float2 chop = float2(sin(phase) + 0.57 * cos(13.8 * transit + uv.x * 4.9),
++                                 cos(7.4 * transit - uv.x * 6.2 + detail * 5.8));
++            float2 gradient = (chop * (0.023 + 0.078 * shear) + rate * (0.061 + 0.174 * shear) + ripple);
++            float2 seamUV = float2(uv.x * 11.0 + 2.3 * detail, transit * 2.84 - 0.81 * detail);
++            float seam = sin(seamUV.x + 1.19 * cos(seamUV.y) + 0.48 * sin(1.36 * seamUV.y));
++            float drift = smoothstep(0.03, 0.17, depth) * (1.0 - smoothstep(0.25, 0.69, depth));
++            gradient += float2(seam, 0.55 * chop.x) * (0.021 + 0.051 * shear) * drift;
++            float fresnel = pow(1.0 - saturate(abs(dot(Gaze, normalize(float3(gradient.yx, 1.0))))), 4.35);
++            float fold = 0.5 + 0.5 * sin(4.1 * uv.x + 1.72 * transit + 4.56 * detail);
++            float fleck = smoothstep(0.571, 0.85, detail + 0.103 * fold + 0.034 * chop.x);
++            float churn = smoothstep(0.32, 0.84, foam + 0.166 * chop.y) * smoothstep(0.34, 0.746, detail);
++            float broken = smoothstep(-0.51, 0.57, sin(15.0 * transit + chop.x * 2.8 + 11.0 * uv.x) + 0.8 * chop.y);
++            float2 spindrift = float2(uv.x * 26.0 + 0.97 * chop.y, transit * 9.0 - 2.3 * detail);
++            float strands = abs(sin(spindrift.x + 1.37 * cos(spindrift.y) + 2.86 * detail));
++            float bubbles = (1.0 - smoothstep(0.016, 0.28, strands)) * smoothstep(0.4, 0.77, detail + 0.21 * broken);
++            float lace = saturate((0.27 + 0.36 * broken) * churn + (0.37 + 0.29 * broken) * fleck * shear + 0.69 * rings + 0.43 * shear * bubbles);
++            gradient += float2(chop.y, -chop.x) * (0.026 + 0.036 * shear) * sin(12.0 * transit + 4.36 * detail);
++
++            float2 offset = float2(uv.x + 0.19 * sin(uv.y + 2.4 * t), uv.y - 115.2);
++            float radius = length(offset);
++            float reach = exp2(-radius * radius * 0.084) * smoothstep(0.07, 0.32, depth);
++            float ringPhase = radius * 13.4 - 19.7 * t + 3.72 * detail;
++            gradient += offset.yx / max(0.1, radius) * reach * (0.117 * cos(ringPhase) + 0.051 * cos(1.67 * ringPhase));
++            float aeration = reach * smoothstep(0.41, 0.79, detail + 0.115 * cos(ringPhase)) * (0.22 + 0.92 * shear);
++            lace = saturate(lace * (0.83 + 0.19 * fold) + 0.65 * aeration);
++
++            float laceEdge = 1.0 - smoothstep(0.021, 0.23, abs(seam - 0.45 * chop.y));
++            lace = saturate(lace * (0.81 + 0.19 * reach) + shear * drift * laceEdge * (0.17 + 0.34 * fleck));
++            float wakeLine = sin(17.3 * uv.x + 2.3 * chop.x + 3.41 * detail + 0.67 * sin(transit * 4.5));
++            float bankEdge = 1.0 - smoothstep(0.14, 0.7, abs(wakeLine));
++            float threadMask = smoothstep(0.48, 0.83, detail + 0.17 * chop.y) * shear;
++            lace = saturate(lace * (0.78 + 0.19 * broken + 0.2 * reach) + 0.39 * bankEdge * threadMask);
++            gradient += float2(wakeLine, cos(33.0 * transit + 4.6 * detail)) * (0.014 + 0.042 * shear) * (0.51 + 0.49 * fleck);
++
++            float crestBand = smoothstep(0.055, 0.14, depth) * (1.0 - smoothstep(0.16, 0.29, depth));
++            float bubblesAtRock = smoothstep(0.48, 0.81, detail + 0.084 * chop.y + 0.11 * broken) * shear;
++            lace *= 0.61 + 0.32 * shear + 0.11 * reach;
++            lace = saturate(lace + (0.36 * shoal + 0.18 * crestBand) * bubblesAtRock);
++            float eddy = saturate(0.46 + 0.27 * chop.x + 0.26 * chop.y + 0.22 * wakeLine);
++            lace *= 1.0 - 0.37 * eddy * (1.0 - reach) * (1.0 - shoal);
++
++            float boil = reach * smoothstep(0.50, 0.90, foam) * smoothstep(0.22, 0.64, detail + 0.14 * fold);
++            float sprayMask = saturate(0.62 * bubbleMap.r + 0.42 * bubbleMap.g + 0.37 * bubbleMap.a);
++            lace = lerp(lace, 1.0, boil * (0.60 + 0.40 * sprayMask));
++            lace *= saturate(0.94 + 0.35 * sprayMask - 0.40 * bubbleMap.b);
++            gradient += float2(bubbleMap.a - 0.5, bubbleMap.b - 0.32) * (0.021 + 0.058 * boil);
++            gradient *= 0.83 + 0.14 * shear;
++
++            float sediment = 1.0 - exp(-1.28 * depth);
++            float3 clearWater = lerp(float3(0.036, 0.155, 0.122), float3(0.004, 0.068, 0.060), sediment);
++            float3 sky = float3(0.082, 0.138, 0.165) * fresnel + float3(0.012, 0.052, 0.032) * fold * fold;
++            SurfaceColor = lerp(clearWater * (0.80 + 0.32 * detail) + sky, whitewater * 0.94, lace);
++            float3 sunRay = float3(SunNorth, SunEast, SunHeight);
++            float glint = pow(saturate(dot(reflect(-Gaze, normalize(float3(gradient.yx, 1.0))), sunRay)), 220.0);
++            SurfaceColor += Beam * glint * float3(0.55, 0.48, 0.32) * (1.0 - lace);
++            SurfaceColor += float3(0.004, 0.044, 0.040) * reach * (1.0 - lace);
++            Slope = normalize(float3(gradient, 1.0));
++            Gloss = lerp(0.065 + 0.038 * detail, 0.44, lace);
++
++            float waterLens = abs(chop.x + 0.64 * chop.y + 0.63 * sin(9.5 * transit - 11.6 * uv.x));
++            SurfaceColor += float3(0.046, 0.108, 0.062) * (1.0 - smoothstep(0.024, 0.23, waterLens)) * shallow * (1.0 - lace) * Beam;
++            Alpha = saturate((0.053 + 0.194 * sediment) / max(0.3, WaterClarity) + 0.32 * fresnel + 0.88 * lace + 0.14 * rings);
++            Alpha *= smoothstep(0.0, 0.041, depth) * smoothstep(0.0, 0.069, path);
++
++            [branch] if (Rainfall > 0.0001)
++            {
++                float2 grid = XY * 2.24;
++                float2 rp = frac(grid) - 0.5;
++                float age = frac(PhaseSeconds * 2.5 + frac(sin(dot(floor(grid), float2(13.17, 79.1))) * 4333.21));
++                float crest = Rainfall * (1.0 - age) * exp2(-259.0 * pow(abs(length(rp) - 0.47 * age), 2.0));
++                Slope = normalize(Slope + float3(rp.y, -rp.x, 0.0) * crest);
++                Alpha = saturate(Alpha + 0.083 * crest);
++            }
++        }
++        // Kind 1: Thac May falling waterfall ribbons & aerated spray sheets
++        else
++        {
++            float flight = -uv.y;
++            float broken = smoothstep(0.32, 2.18, flight);
++            float bead = 0.5 + 0.5 * sin((uv.y + t) * 131.0 + 19.14 * detail + uv.x * 47.0);
++            float burst = 0.5 + 0.5 * sin((uv.y + t) * 16.1 + Field.x + 4.2 * detail);
++            float fibre = 0.5 + 0.5 * sin(74.0 * uv.x + 6.0 * detail + 1.3 * sin(11.0 * uv.x + 4.6 * (t + uv.y)));
++            float billow = 0.5 + 0.5 * sin(25.0 * (uv.y + t) + 4.1 * detail + uv.x * 5.2);
++            float veil = saturate(detail + 0.19 * (fibre - 0.5) + 0.11 * broken + 0.15 * (billow - 0.5));
++            float froth = smoothstep(0.24, 0.76, veil + 0.14 * broken);
++            float air = smoothstep(0.06 + 0.18 * broken, 0.42 + 0.15 * broken, veil + 0.071 * sin(21.0 * uv.x + 0.9 * t));
++
++            SurfaceColor = lerp(float3(0.058, 0.225, 0.220), float3(0.84, 0.90, 0.94) * (0.58 + 0.52 * detail + 0.24 * fibre + 0.22 * billow), froth);
++            Slope = normalize(float3(0.22 * sin(uv.x * 23.0 + 8.0 * detail + 0.88 * t) + rate.x, 0.41 * rate.y, 1.0));
++            Gloss = 0.09 + 0.36 * froth;
++            SurfaceColor *= 0.84 + 0.22 * bead + 0.13 * burst;
++
++            float torn = lerp(1.0, smoothstep(0.31, 0.64, veil + 0.05 * fibre), broken * 0.94);
++            torn *= 1.0 - 0.36 * smoothstep(1.84, 2.29, flight);
++            torn *= 1.0 - broken * 0.44 * (1.0 - burst) * (1.0 - bead);
++            float pulse = 0.5 + 0.5 * sin((uv.y + t) * 4.7 + 1.67 * Field.x + detail * 3.1);
++            float gap = smoothstep(0.17, 0.58, detail + 0.176 * pulse + 0.086 * burst);
++            SurfaceColor *= lerp(float3(0.65, 0.83, 0.85), float3(1.02, 1.00, 0.98), 0.44 * froth + 0.56 * broken);
++
++            float cascade = uv.x * 147.0 + 2.27 * sin((uv.y + t) * 4.6 + Field.x) + 7.43 * detail;
++            float sprayThread = pow(saturate(0.5 + 0.5 * sin(cascade)), 4.0);
++            float strands = lerp(0.69 + 0.32 * fibre, 0.51 + 0.49 * burst + 0.34 * sprayThread, broken);
++            SurfaceColor *= float3(1.10, 1.04, 0.98) * (0.94 + 0.21 * sprayThread + 0.11 * burst);
++            Alpha = saturate(foam * air * (0.44 + 0.55 * froth) * torn * (0.50 + 0.51 * gap) * strands);
++
++            float travelTime = t + uv.y;
++            float vein = uv.x * 18.3 + 0.84 * sin(4.3 * travelTime + Field.x) + 0.54 * sin(uv.x * 7.0 + travelTime * 6.6);
++            float thread = exp2(-8.7 * abs(sin(vein + 2.04 * detail)));
++            float burstEdge = smoothstep(0.31, 0.79, detail + 0.16 * billow - 0.13 * burst);
++            Alpha *= lerp(0.93, 1.0, air) * (0.7 + 0.3 * burstEdge + 0.26 * thread);
++            Alpha += foam * (0.16 * broken * sprayThread * gap + 0.29 * thread * burstEdge) * (1.0 - Alpha);
++            SurfaceColor *= 0.91 + 0.095 * burstEdge + 0.19 * thread;
++
++            float bank = uv.x * 9.7 + 1.31 * sin(uv.x * 4.1 + Field.x) + 0.78 * sin(3.15 * travelTime + 0.6 * Field.x);
++            float tongue = smoothstep(-0.68, 0.77, cos(bank + 1.37 * detail));
++            float shred = broken * smoothstep(0.22, 0.81, detail + 0.15 * burst + 0.15 * thread);
++            float density = lerp(0.46, 1.23, tongue) * (0.79 + 0.27 * shred + 0.22 * fibre);
++            Alpha = saturate(Alpha * lerp(0.95, density, smoothstep(0.04, 0.98, flight)) + foam * shred * (0.068 + 0.16 * sprayThread) * (1.0 - Alpha));
++            SurfaceColor *= lerp(float3(0.77, 0.89, 0.93), float3(1.12, 1.09, 1.03), tongue);
++
++            float sprayRibbon = sin(31.0 * uv.x + 2.17 * detail + 1.84 * sin(9.2 * uv.x + 3.6 * travelTime));
++            float diffuseJet = smoothstep(0.43, 0.86, detail + 0.15 * sprayRibbon - 0.12 * fibre);
++            float silver = pow(saturate(0.5 + 0.5 * sprayRibbon), 5.0) * smoothstep(0.24, 0.60, veil);
++            float prismatic = Beam * pow(saturate(dot(-Gaze, float3(SunNorth, SunEast, SunHeight))), 2.2);
++            float loose = broken * gap * foam;
++            Alpha = saturate(Alpha * (0.78 + 0.22 * diffuseJet + 0.15 * silver) + loose * (0.13 * diffuseJet + 0.09 * silver) * (1.0 - Alpha));
++            SurfaceColor *= lerp(float3(0.70, 0.88, 0.92), float3(1.15, 1.12, 1.10), saturate(0.6 * diffuseJet + 0.32 * burst + 0.23 * silver));
++            SurfaceColor += float3(0.34, 0.29, 0.21) * prismatic * silver;
++
++            float above = Field.y + 0.114 * (detail - 0.48) + 0.071 * burst;
++            float impact = 1.0 - smoothstep(0.0, 1.15, above);
++            float jetCore = smoothstep(0.19, 0.83, 0.57 * thread + 0.59 * froth + 0.22 * burst);
++            float brokenThread = smoothstep(0.35, 0.77, bubbleMap.r + 0.26 * bubbleMap.g + 0.11 * burst);
++            float splitJet = broken * (0.19 + 0.71 * brokenThread + 0.12 * fibre);
++            SurfaceColor = lerp(SurfaceColor, whitewater * (0.88 + 0.34 * bead), splitJet * 0.30);
++            Alpha *= 0.89 + 0.21 * brokenThread;
++            float gaps = broken * (1.0 - jetCore) * (1.0 - impact);
++            Alpha *= 1.0 - 0.31 * gaps;
++
++            float splashMist = saturate(0.78 * impact + 0.24 * burst) * impact * gap;
++            Alpha += 0.34 * splashMist * (1.0 - Alpha) * saturate(SprayScale);
++            SurfaceColor += float3(0.22, 0.24, 0.23) * splashMist;
++            Alpha *= smoothstep(-0.015, 0.165, above);
++            Alpha *= smoothstep(0.0, 12.0, BottomZ - SurfaceZ);
++            SurfaceColor = lerp(SurfaceColor, whitewater * (0.90 + 0.42 * detail), impact * 0.58);
++            Gloss = lerp(Gloss, 0.34, thread);
++        }
++    }
++    // Kind 2: Volumetric-feel soft waterfall mist plumes
++    else
++    {
++        float2 cloud = uv - 0.5;
++        float fade = saturate(1.0 - dot(cloud, cloud) * 4.0);
+         float waft = sin(7.5 * uv.y + foam + 0.64 * t) + 0.55 * sin(7.0 * uv.x + foam * 2.0 - 1.45 * t);
+         float radius = length(cloud) * 1.88 + 0.24 * (0.48 - detail) + 0.07 * waft;
+         fade *= 1.0 - smoothstep(0.26, 0.99, radius);
+         fade *= 0.62 + 0.48 * smoothstep(0.20, 0.80, detail + 0.22 * waft);
+-        // Mie forward scattering silver/golden mist glow when backlit by sunbeams
+         float incidence = saturate(dot(-Gaze, float3(SunNorth, SunEast, SunHeight)));
+         float shine = pow(incidence, 3.2) * Beam;
+         float rimGlow = pow(1.0 - saturate(length(cloud) * 1.6), 1.5);
+         SurfaceColor = float3(0.86, 0.91, 0.96) * (0.72 + 0.58 * detail) + float3(0.78, 0.62, 0.36) * shine * (0.55 + 0.45 * rimGlow);
+         float curl = sin(cloud.x * 14.0 + 3.2 * detail - 0.62 * t) + cos(cloud.y * 17.0 + waft * 1.65 - 0.9 * t);
+         fade *= (1.0 + 0.58 * shine) * (0.72 + 0.38 * smoothstep(-0.92, 1.20, curl));
+-    }
+-    Gloss = kind < 2.5 ? 0.88 : 0.14;
+-    float plume = smoothstep(0.14, 0.82, detail + 0.24 * fade);
+-    // Wide soft-particle DepthFade (115 cm) so mist never clips cliffs sharply
+-    Alpha = kind < 2.5
+-        ? fade * (0.065 + 0.58 * plume) * SprayScale * lerp(0.28, 1.0, smoothstep(102.0, 111.0, -XY.x))
+-        : fade * fade * 0.92 * SprayScale;
+-    Alpha = saturate(Alpha) * smoothstep(0.0, kind < 2.5 ? 115.0 : 5.0, BottomZ - SurfaceZ);
++        Gloss = 0.88;
++        float plume = smoothstep(0.14, 0.82, detail + 0.24 * fade);
++        Alpha = fade * (0.065 + 0.58 * plume) * SprayScale * lerp(0.28, 1.0, smoothstep(102.0, 111.0, -XY.x));
++        Alpha = saturate(Alpha) * smoothstep(0.0, 115.0, BottomZ - SurfaceZ);
++    }
+ }
+-
+-// Kind 4: Rainfall streaks (airy sunlit silver droplets, never dark back-lit lines over turquoise water)
+-if (kind > 3.5)
+-{
+-    SurfaceColor = float3(0.92, 0.97, 1.0);
+-    Glow = float3(0.76, 0.88, 0.96) * (0.42 + 0.58 * Beam);
+-    Alpha = Rainfall * 0.16 * foam * saturate(4.0 * uv.y * (1.0 - uv.y)) * (1.0 - abs(2.0 * uv.x - 1.0));
+-    Gloss = 0.72;
+-}
+-else if (kind < 0.5)
+-{
+-    float2 grid = XY * 2.24;
+-    float2 rp = frac(grid) - 0.5;
+-    float age = frac(PhaseSeconds * 2.5 + frac(sin(dot(floor(grid), float2(13.17, 79.1))) * 4333.21));
+-    float crest = Rainfall * (1.0 - age) * exp2(-259.0 * pow(abs(length(rp) - 0.47 * age), 2.0));
+-    Slope = normalize(Slope + float3(rp.y, -rp.x, 0.0) * crest);
+-    Alpha = saturate(Alpha + 0.083 * crest);
+-}
+diff --git a/Source/OceanSurvivalEditor/Shading/V16/Water16.hlsl b/Source/OceanSurvivalEditor/Shading/V16/Water16.hlsl
+--- a/Source/OceanSurvivalEditor/Shading/V16/Water16.hlsl
++++ b/Source/OceanSurvivalEditor/Shading/V16/Water16.hlsl
+@@ -1,11 +1,10 @@
+-// Photorealistic Tropical Ocean Shader (Spec Ch.6 & Ch.7 Stage 2)
+-// Eliminates foreground hexagonal/grid tiling via mismatched multi-scale normal layers (12m & 1.8m)
+-// + CameraDepthFade distance blend, lacy DepthFade (15-25 cm) surf foam & clean PBR reflections.
++// Photorealistic Tropical Ocean Shader (Spec Ch.6 & Ch.7 Stage 2 + PerfFab T3)
++// Branch-guards distant/faded normal synthesis layers (up to 15 SurfAtlas Texture2DSampleGrad fetches) using precomputed gradX/gradY.
+ float2 p = TileOrigin + Coord;
+-float footprint = max(length(ddx(p)), length(ddy(p)));
++float2 gradX = ddx(p), gradY = ddy(p);
++float footprint = max(length(gradX), length(gradY));
+ float viewDistM = SurfaceZ * 0.01;
+ float distFade = smoothstep(14.0, 135.0, viewDistM);
+-float2 gradX = ddx(p), gradY = ddy(p);
+ 
+ float farWater = saturate(Offshore.r);
+ float optDepthCm = max(0.0, BottomZ - SurfaceZ);
+@@ -24,64 +23,77 @@
+                      cos(dot(p, float2(0.29, 0.89)) - 0.84 * PhaseSeconds));
+ 
+ // --- Multi-Scale Non-Repeating Normal Synthesis (Scales 12.0 m and 1.8 m + Distance Blend) ---
+-// Zero-DC-bias spatial finite differences on SurfAtlas across non-harmonic rotated scales -> zero hex tiling & level horizon.
+-float2 uvMacroA = (p + 0.65 * warp - PhaseSeconds * (0.55 * breeze + 0.18 * crossBreeze)) * (1.0 / 12.0);
+ float2 rotP1 = float2(0.7986 * p.x - 0.6018 * p.y, 0.6018 * p.x + 0.7986 * p.y); // 37 deg rotation
+-float2 uvMacroB = (rotP1 - 0.50 * warp.yx + PhaseSeconds * float2(0.38, -0.29)) * (1.0 / 17.3);
+-
+-float4 sMacroA  = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvMacroA, gradX / 12.0, gradY / 12.0);
+-float4 sMacroAX = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvMacroA + float2(0.032, 0.0), gradX / 12.0, gradY / 12.0);
+-float4 sMacroAY = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvMacroA + float2(0.0, 0.032), gradX / 12.0, gradY / 12.0);
+-float2 nMacroA = float2(sMacroAX.r - sMacroA.r, sMacroAY.r - sMacroA.r);
+-
+-float4 sMacroB  = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvMacroB, gradX / 17.3, gradY / 17.3);
+-float4 sMacroBX = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvMacroB + float2(0.032, 0.0), gradX / 17.3, gradY / 17.3);
+-float4 sMacroBY = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvMacroB + float2(0.0, 0.032), gradX / 17.3, gradY / 17.3);
+-float2 nMacroB = float2(sMacroBX.r - sMacroB.r, sMacroBY.r - sMacroB.r);
+-nMacroB = float2(0.7986 * nMacroB.x + 0.6018 * nMacroB.y, -0.6018 * nMacroB.x + 0.7986 * nMacroB.y);
++float2 slopes = float2(0.0, 0.0);
++
+ float macroFade = 1.0 - smoothstep(0.65, 3.6, footprint);
+-float2 slopes = (nMacroA * 0.58 + nMacroB * 0.42) * (0.42 + 0.52 * Gale) * macroFade;
+-
+-// Layer 2: Organic detailed wind chop (~1.8 m and ~2.73 m rotated 53 deg -> smooth liquid foreground)
+-float2 uvMedA = (p + 0.18 * warp - PhaseSeconds * (0.88 * breeze - 0.24 * crossBreeze)) * (1.0 / 1.8);
+-float2 rotP2 = float2(0.6018 * p.x + 0.7986 * p.y, -0.7986 * p.x + 0.6018 * p.y); // -53 deg rotation
+-float2 uvMedB = (rotP2 + 0.15 * warp.yx + PhaseSeconds * float2(-0.52, 0.41)) * (1.0 / 2.73);
+-
+-float4 sMedA  = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvMedA, gradX / 1.8, gradY / 1.8);
+-float4 sMedAX = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvMedA + float2(0.045, 0.0), gradX / 1.8, gradY / 1.8);
+-float4 sMedAY = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvMedA + float2(0.0, 0.045), gradX / 1.8, gradY / 1.8);
+-float2 nMedA = float2(sMedAX.r - sMedA.r, sMedAY.r - sMedA.r);
+-
+-float4 sMedB  = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvMedB, gradX / 2.73, gradY / 2.73);
+-float4 sMedBX = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvMedB + float2(0.045, 0.0), gradX / 2.73, gradY / 2.73);
+-float4 sMedBY = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvMedB + float2(0.0, 0.045), gradX / 2.73, gradY / 2.73);
+-float2 nMedB = float2(sMedBX.r - sMedB.r, sMedBY.r - sMedB.r);
+-nMedB = float2(0.6018 * nMedB.x - 0.7986 * nMedB.y, 0.7986 * nMedB.x + 0.6018 * nMedB.y);
++[branch] if (macroFade > 0.0)
++{
++    float2 uvMacroA = (p + 0.65 * warp - PhaseSeconds * (0.55 * breeze + 0.18 * crossBreeze)) * (1.0 / 12.0);
++    float2 uvMacroB = (rotP1 - 0.50 * warp.yx + PhaseSeconds * float2(0.38, -0.29)) * (1.0 / 17.3);
++
++    float4 sMacroA  = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvMacroA, gradX / 12.0, gradY / 12.0);
++    float4 sMacroAX = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvMacroA + float2(0.032, 0.0), gradX / 12.0, gradY / 12.0);
++    float4 sMacroAY = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvMacroA + float2(0.0, 0.032), gradX / 12.0, gradY / 12.0);
++    float2 nMacroA = float2(sMacroAX.r - sMacroA.r, sMacroAY.r - sMacroA.r);
++
++    float4 sMacroB  = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvMacroB, gradX / 17.3, gradY / 17.3);
++    float4 sMacroBX = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvMacroB + float2(0.032, 0.0), gradX / 17.3, gradY / 17.3);
++    float4 sMacroBY = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvMacroB + float2(0.0, 0.032), gradX / 17.3, gradY / 17.3);
++    float2 nMacroB = float2(sMacroBX.r - sMacroB.r, sMacroBY.r - sMacroB.r);
++    nMacroB = float2(0.7986 * nMacroB.x + 0.6018 * nMacroB.y, -0.6018 * nMacroB.x + 0.7986 * nMacroB.y);
++    slopes += (nMacroA * 0.58 + nMacroB * 0.42) * (0.42 + 0.52 * Gale) * macroFade;
++}
++
++// Layer 2: Organic detailed wind chop (~1.8 m and ~2.73 m rotated 53 deg) - skipped when medFade == 0 (saves 6 fetches!)
+ float medFade = (1.0 - smoothstep(0.08, 0.55, footprint)) * (1.0 - 0.74 * distFade);
+-slopes += (nMedA * 0.55 + nMedB * 0.45) * (0.36 + 0.48 * Gale) * medFade * (1.0 - 0.22 * biome.x + 0.12 * biome.y);
+-
+-// Layer 3: Subtle organic Gerstner directional swells (3 non-harmonic irrational bearings, no grid)
+-float2 q = p + warp * 0.28;
+-float2 dir0 = normalize(float2(0.92, 0.39));
+-float2 dir1 = normalize(float2(-0.37, 0.93));
+-float2 dir2 = normalize(float2(0.58, -0.81));
+-float ph0 = dot(q, dir0) * 1.45 - 3.65 * PhaseSeconds;
+-float ph1 = dot(q, dir1) * 2.38 - 4.82 * PhaseSeconds + 1.9;
+-float ph2 = dot(q, dir2) * 3.71 - 6.05 * PhaseSeconds + 3.7;
++[branch] if (medFade > 0.0)
++{
++    float2 uvMedA = (p + 0.18 * warp - PhaseSeconds * (0.88 * breeze - 0.24 * crossBreeze)) * (1.0 / 1.8);
++    float2 rotP2 = float2(0.6018 * p.x + 0.7986 * p.y, -0.7986 * p.x + 0.6018 * p.y); // -53 deg rotation
++    float2 uvMedB = (rotP2 + 0.15 * warp.yx + PhaseSeconds * float2(-0.52, 0.41)) * (1.0 / 2.73);
++
++    float4 sMedA  = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvMedA, gradX / 1.8, gradY / 1.8);
++    float4 sMedAX = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvMedA + float2(0.045, 0.0), gradX / 1.8, gradY / 1.8);
++    float4 sMedAY = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvMedA + float2(0.0, 0.045), gradX / 1.8, gradY / 1.8);
++    float2 nMedA = float2(sMedAX.r - sMedA.r, sMedAY.r - sMedA.r);
++
++    float4 sMedB  = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvMedB, gradX / 2.73, gradY / 2.73);
++    float4 sMedBX = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvMedB + float2(0.045, 0.0), gradX / 2.73, gradY / 2.73);
++    float4 sMedBY = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvMedB + float2(0.0, 0.045), gradX / 2.73, gradY / 2.73);
++    float2 nMedB = float2(sMedBX.r - sMedB.r, sMedBY.r - sMedB.r);
++    nMedB = float2(0.6018 * nMedB.x - 0.7986 * nMedB.y, 0.7986 * nMedB.x + 0.6018 * nMedB.y);
++    slopes += (nMedA * 0.55 + nMedB * 0.45) * (0.36 + 0.48 * Gale) * medFade * (1.0 - 0.22 * biome.x + 0.12 * biome.y);
++}
++
++// Layer 3: Subtle organic Gerstner directional swells - skipped when gFade == 0
+ float gFade = (1.0 - smoothstep(0.18, 1.35, footprint)) * (1.0 - 0.55 * distFade);
+-float gAmp = (0.030 + 0.052 * Gale) * gFade;
+-slopes += (dir0 * cos(ph0) * 0.55 + dir1 * cos(ph1) * 0.38 + dir2 * cos(ph2) * 0.26) * gAmp;
+-
+-// Layer 4: Fine near-camera capillary shimmer (zero-DC-bias rotated SurfAtlas, fades before aliasing)
++[branch] if (gFade > 0.0)
++{
++    float2 q = p + warp * 0.28;
++    float2 dir0 = normalize(float2(0.92, 0.39));
++    float2 dir1 = normalize(float2(-0.37, 0.93));
++    float2 dir2 = normalize(float2(0.58, -0.81));
++    float ph0 = dot(q, dir0) * 1.45 - 3.65 * PhaseSeconds;
++    float ph1 = dot(q, dir1) * 2.38 - 4.82 * PhaseSeconds + 1.9;
++    float ph2 = dot(q, dir2) * 3.71 - 6.05 * PhaseSeconds + 3.7;
++    float gAmp = (0.030 + 0.052 * Gale) * gFade;
++    slopes += (dir0 * cos(ph0) * 0.55 + dir1 * cos(ph1) * 0.38 + dir2 * cos(ph2) * 0.26) * gAmp;
++}
++
++// Layer 4: Fine near-camera capillary shimmer - skipped beyond 42 m or footprint >= 0.085 (saves 3 fetches!)
+ float capFade = (1.0 - smoothstep(0.012, 0.085, footprint)) * (1.0 - smoothstep(8.0, 42.0, viewDistM));
+-float2 uvCap = (rotP1 * 0.5 + p * 0.5 - PhaseSeconds * (1.35 * breeze + 0.45 * crossBreeze)) * (1.0 / 0.52);
+-float4 sCap  = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvCap, gradX / 0.52, gradY / 0.52);
+-float4 sCapX = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvCap + float2(0.06, 0.0), gradX / 0.52, gradY / 0.52);
+-float4 sCapY = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvCap + float2(0.0, 0.06), gradX / 0.52, gradY / 0.52);
+-slopes += float2(sCapX.a - sCap.a, sCapY.a - sCap.a) * (0.14 + 0.20 * Gale) * capFade;
++[branch] if (capFade > 0.0)
++{
++    float2 uvCap = (rotP1 * 0.5 + p * 0.5 - PhaseSeconds * (1.35 * breeze + 0.45 * crossBreeze)) * (1.0 / 0.52);
++    float4 sCap  = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvCap, gradX / 0.52, gradY / 0.52);
++    float4 sCapX = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvCap + float2(0.06, 0.0), gradX / 0.52, gradY / 0.52);
++    float4 sCapY = Texture2DSampleGrad(SurfAtlas, SurfAtlasSampler, uvCap + float2(0.0, 0.06), gradX / 0.52, gradY / 0.52);
++    slopes += float2(sCapX.a - sCap.a, sCapY.a - sCap.a) * (0.14 + 0.20 * Gale) * capFade;
++}
+ 
+ // Far offshore broad ocean swell modulation (breaks up flat distant ocean)
+-if (farWater > 0.0)
++[branch] if (farWater > 0.0)
+ {
+     float2 driftP = p - 0.30 * PhaseSeconds * float2(0.34, 0.19);
+     float2 ref = float2(2.4 * sin(dot(driftP, float2(0.091, -0.19))) + 1.5 * cos(dot(driftP, float2(0.24, 0.07))),
+@@ -132,7 +144,6 @@
+     rim = saturate(0.78 * streaks.g + 0.44 * pores.g + 0.22 * blanket.g);
+     spume = smoothstep(0.24, 0.79, foamField + 0.13 * filament + 0.24 * rim - 0.14 * pores.b);
+ 
+-    // DepthFade 15-25 cm optical contact band multiplied by lacy bubble texture
+     float depthFadeBand = (1.0 - smoothstep(14.0, 26.0, optDepthCm + 6.0 * roughEdge)) * (1.0 - farWater);
+     float lacyContact = depthFadeBand * smoothstep(0.24, 0.76, spume + 0.32 * rim - 0.35 * windows);
+ 
+@@ -201,7 +212,7 @@
+ SurfaceColor = lerp(SurfaceColor, frothTint * (0.42 + 0.76 * foamField + 0.22 * spume + 0.15 * rim * closeWash), foam);
+ 
+ // Raindrop impact rings
+-if (Rainfall > 0.00001)
++[branch] if (Rainfall > 0.00001)
+ {
+     float2 rainUV = p * 2.8 + warp * 0.84;
+     float key = frac(sin(dot(floor(rainUV), float2(12.83, 77.51))) * 3244.19);
+@@ -212,7 +223,7 @@
+ 
+ float3 Slope = normalize(float3(-slopes * (1.0 - 0.55 * foam), 1.0));
+ 
+-// Smooth, natural sun-glitter sheen (no harsh pixelated white speckles)
++// Smooth, natural sun-glitter sheen
+ float sparkle = saturate(dot(reflect(-Gaze, facet), sunDirection));
+ float sunGlint = Beam * (0.20 * pow(sparkle, 88.0) + 0.42 * pow(sparkle, 360.0)) * (1.0 - foam) * (1.0 - smoothstep(0.15, 1.4, footprint));
+ float3 glintColor = lerp(float3(1.0, 0.68, 0.36), float3(1.0, 0.94, 0.80), saturate(SunHeight * 2.2));
+@@ -221,12 +232,11 @@
+ // Glossy liquid water surface for crisp Lumen/Sky reflections, matte aerated foam
+ float Gloss = lerp(0.055 + 0.055 * Gale + 0.065 * saturate(footprint * 0.9 + distFade * 0.4), 0.48 + 0.12 * rim * closeWash, foam);
+ 
+-// Seamless feather-soft shoreline opacity fade (eliminates straight water-edge seam)
++// Seamless feather-soft shoreline opacity fade
+ float transparency = biome.x * (1.0 - smoothstep(1.42, 4.1, d));
+ float Alpha = saturate(0.11 + 0.18 * sheet + 0.72 * (1.0 - exp(-0.62 * travel)) + 0.46 * grazing + 0.84 * foam - 0.17 * transparency - 0.05 * sheet * shallows * (1.0 - foam));
+ Alpha = max(Alpha, 0.04 * sheet);
+ float scallopedEdge = signedDepth + 0.052 * roughEdge + 0.010 * filament * returnFilm;
+ Alpha *= smoothstep(-0.008, 0.095, scallopedEdge);
+-// Smooth optical DepthFade feather right at the wet sand boundary
+ Alpha *= lerp(1.0, smoothstep(0.0, 14.0, optDepthCm) * (0.58 + 0.42 * brokenWash), localBeach);
+ Alpha *= step(0.0, FaceSign * (1.0 - 2.0 * Immersed));
+diff --git a/Source/OceanSurvivalEditor/Shading/V16/VolumetricCloud16.hlsl b/Source/OceanSurvivalEditor/Shading/V16/VolumetricCloud16.hlsl
+--- a/Source/OceanSurvivalEditor/Shading/V16/VolumetricCloud16.hlsl
++++ b/Source/OceanSurvivalEditor/Shading/V16/VolumetricCloud16.hlsl
+@@ -1,100 +1,100 @@
+-// Photorealistic 3D Volumetric Tropical Cumulus & Trade-Wind Cirrus (UE 5.9 VolumetricCloud)
+-// Nubis-style weather coverage + inverted-ridged billow FBM + 3-octave high-frequency cauliflower erosion.
++// Photorealistic 3D Volumetric Tropical Cumulus & Trade-Wind Cirrus (UE 5.9 VolumetricCloud + PerfFab T3)
++// Exact early-out beyond 48 km horizon fade radius (horizonFade == 0) and altitude guard on cirrus band (h in 0.76..0.97).
+ float3 posKm = WorldCM * 0.00001; // cm -> km
+ float h = saturate(NormAlt);
+-float t = GlobalWindVector.w;
+-float2 wind = GlobalWindVector.xy * (0.042 + 0.052 * GlobalWindVector.z);
++float3 Albedo = lerp(float3(0.90, 0.92, 0.96), float3(0.99, 0.995, 1.0), smoothstep(0.04, 0.55, h));
++float Extinction = 0.0;
+ 
+-// Gentle horizontal wind shear with altitude so cumulus towers lean naturally with trade winds
+-float2 shearXY = posKm.xy - wind * t - wind * (h * 1.15);
++float radialKm = length(posKm.xy);
++[branch] if (radialKm < 48.0)
++{
++    float t = GlobalWindVector.w;
++    float2 wind = GlobalWindVector.xy * (0.042 + 0.052 * GlobalWindVector.z);
++    float2 shearXY = posKm.xy - wind * t - wind * (h * 1.15);
++    float horizonFade = 1.0 - smoothstep(16.0, 48.0, radialKm);
+ 
+-// Smooth radial horizon fade so distant clouds blend naturally into Aerial Perspective
+-float radialKm = length(posKm.xy);
+-float horizonFade = 1.0 - smoothstep(16.0, 48.0, radialKm);
++    // 2D Weather Coverage Map
++    float2 wUV0 = shearXY * 0.078 + float2(1.7, -2.3);
++    float2 wUV1 = float2(0.819 * shearXY.x - 0.574 * shearXY.y, 0.574 * shearXY.x + 0.819 * shearXY.y) * 0.165;
++    float w0 = 0.5 + 0.28 * sin(wUV0.x * 2.4 + 1.1 * cos(wUV0.y * 2.1)) + 0.22 * cos(wUV0.y * 2.7 - 0.9 * sin(wUV0.x * 1.8));
++    float w1 = 0.5 + 0.30 * sin(wUV1.x * 3.1 - 0.8 * sin(wUV1.y * 2.9)) + 0.20 * cos(wUV1.y * 3.5 + 1.2 * cos(wUV1.x * 2.2));
++    float weatherRaw = saturate(w0 * 0.62 + w1 * 0.38);
++    float coverBias = saturate(Cloudiness);
++    float weather = smoothstep(0.49 - 0.25 * coverBias, 0.89 - 0.16 * coverBias, weatherRaw);
+ 
+-// 2D Weather Coverage Map (scenic open tropical blue-sky windows + dramatic cumulus streets)
+-float2 wUV0 = shearXY * 0.078 + float2(1.7, -2.3);
+-float2 wUV1 = float2(0.819 * shearXY.x - 0.574 * shearXY.y, 0.574 * shearXY.x + 0.819 * shearXY.y) * 0.165;
+-float w0 = 0.5 + 0.28 * sin(wUV0.x * 2.4 + 1.1 * cos(wUV0.y * 2.1)) + 0.22 * cos(wUV0.y * 2.7 - 0.9 * sin(wUV0.x * 1.8));
+-float w1 = 0.5 + 0.30 * sin(wUV1.x * 3.1 - 0.8 * sin(wUV1.y * 2.9)) + 0.20 * cos(wUV1.y * 3.5 + 1.2 * cos(wUV1.x * 2.2));
+-float weatherRaw = saturate(w0 * 0.62 + w1 * 0.38);
+-float coverBias = saturate(Cloudiness);
+-float weather = smoothstep(0.49 - 0.25 * coverBias, 0.89 - 0.16 * coverBias, weatherRaw);
++    // 3-octave 3D inverted-ridged ("billow") macro shape
++    float3 q = float3(shearXY * 0.47, h * 1.9);
++    q += float3(0.28 * sin(q.y * 1.6 + 0.5), 0.28 * cos(q.x * 1.5 - 0.7), 0.10 * sin(q.x - q.y));
++    float macroBillow = 0.0;
++    float amp = 0.56;
++    [unroll] for (int i = 0; i < 3; ++i)
++    {
++        float3 fl = floor(q);
++        float3 fr = frac(q);
++        fr = fr * fr * (3.0 - 2.0 * fr);
++        float n000 = frac(sin(dot(fl + float3(0,0,0), float3(127.1, 311.7, 74.7))) * 43758.5453);
++        float n100 = frac(sin(dot(fl + float3(1,0,0), float3(127.1, 311.7, 74.7))) * 43758.5453);
++        float n010 = frac(sin(dot(fl + float3(0,1,0), float3(127.1, 311.7, 74.7))) * 43758.5453);
++        float n110 = frac(sin(dot(fl + float3(1,1,0), float3(127.1, 311.7, 74.7))) * 43758.5453);
++        float n001 = frac(sin(dot(fl + float3(0,0,1), float3(127.1, 311.7, 74.7))) * 43758.5453);
++        float n101 = frac(sin(dot(fl + float3(1,0,1), float3(127.1, 311.7, 74.7))) * 43758.5453);
++        float n011 = frac(sin(dot(fl + float3(0,1,1), float3(127.1, 311.7, 74.7))) * 43758.5453);
++        float n111 = frac(sin(dot(fl + float3(1,1,1), float3(127.1, 311.7, 74.7))) * 43758.5453);
++        float v0 = lerp(lerp(n000, n100, fr.x), lerp(n010, n110, fr.x), fr.y);
++        float v1 = lerp(lerp(n001, n101, fr.x), lerp(n011, n111, fr.x), fr.y);
++        float v = lerp(v0, v1, fr.z);
++        float billow = 1.0 - abs(v * 2.0 - 1.0);
++        macroBillow += amp * lerp(v, billow, 0.36);
++        q = q * 2.07 + float3(11.3, -7.9, 4.7);
++        amp *= 0.57;
++    }
+ 
+-// 3-octave 3D inverted-ridged ("billow") macro shape for rounded puffy cumulus domes
+-float3 q = float3(shearXY * 0.47, h * 1.9);
+-q += float3(0.28 * sin(q.y * 1.6 + 0.5), 0.28 * cos(q.x * 1.5 - 0.7), 0.10 * sin(q.x - q.y));
+-float macroBillow = 0.0;
+-float amp = 0.56;
+-[unroll] for (int i = 0; i < 3; ++i)
+-{
+-    float3 fl = floor(q);
+-    float3 fr = frac(q);
+-    fr = fr * fr * (3.0 - 2.0 * fr);
+-    float n000 = frac(sin(dot(fl + float3(0,0,0), float3(127.1, 311.7, 74.7))) * 43758.5453);
+-    float n100 = frac(sin(dot(fl + float3(1,0,0), float3(127.1, 311.7, 74.7))) * 43758.5453);
+-    float n010 = frac(sin(dot(fl + float3(0,1,0), float3(127.1, 311.7, 74.7))) * 43758.5453);
+-    float n110 = frac(sin(dot(fl + float3(1,1,0), float3(127.1, 311.7, 74.7))) * 43758.5453);
+-    float n001 = frac(sin(dot(fl + float3(0,0,1), float3(127.1, 311.7, 74.7))) * 43758.5453);
+-    float n101 = frac(sin(dot(fl + float3(1,0,1), float3(127.1, 311.7, 74.7))) * 43758.5453);
+-    float n011 = frac(sin(dot(fl + float3(0,1,1), float3(127.1, 311.7, 74.7))) * 43758.5453);
+-    float n111 = frac(sin(dot(fl + float3(1,1,1), float3(127.1, 311.7, 74.7))) * 43758.5453);
+-    float v0 = lerp(lerp(n000, n100, fr.x), lerp(n010, n110, fr.x), fr.y);
+-    float v1 = lerp(lerp(n001, n101, fr.x), lerp(n011, n111, fr.x), fr.y);
+-    float v = lerp(v0, v1, fr.z);
+-    // Inverted ridge creates puffy Worley-like rounded lobes instead of soft blobs
+-    float billow = 1.0 - abs(v * 2.0 - 1.0);
+-    macroBillow += amp * lerp(v, billow, 0.36);
+-    q = q * 2.07 + float3(11.3, -7.9, 4.7);
+-    amp *= 0.57;
++    float cloudTop = lerp(0.25, 0.93, weather * (0.85 + 0.15 * coverBias));
++    float floorH = 0.035 + 0.145 * (1.0 - macroBillow) + 0.022 * sin(shearXY.x*2.0+q.y*0.55);
++    float heightGrad = smoothstep(floorH, floorH+0.11, h) * (1.0 - smoothstep(cloudTop * 0.42, cloudTop, h));
++    float baseDensity = saturate((macroBillow * heightGrad * (0.34 + 0.78 * weather) - (0.39 - 0.16 * weather)) * 3.2);
++
++    // 3-octave crisp high-frequency 3D cauliflower erosion
++    float detailErode = 0.0;
++    float damp = 0.58;
++    float3 dpos = float3(shearXY * 2.62 - wind * t * 0.25, h * 9.3);
++    [unroll] for (int j = 0; j < 3; ++j)
++    {
++        float3 fl = floor(dpos);
++        float3 fr = frac(dpos);
++        fr = fr * fr * (3.0 - 2.0 * fr);
++        float n000 = frac(sin(dot(fl + float3(0,0,0), float3(269.5, 183.3, 113.5))) * 43758.5453);
++        float n100 = frac(sin(dot(fl + float3(1,0,0), float3(269.5, 183.3, 113.5))) * 43758.5453);
++        float n010 = frac(sin(dot(fl + float3(0,1,0), float3(269.5, 183.3, 113.5))) * 43758.5453);
++        float n110 = frac(sin(dot(fl + float3(1,1,0), float3(269.5, 183.3, 113.5))) * 43758.5453);
++        float n001 = frac(sin(dot(fl + float3(0,0,1), float3(269.5, 183.3, 113.5))) * 43758.5453);
++        float n101 = frac(sin(dot(fl + float3(1,0,1), float3(269.5, 183.3, 113.5))) * 43758.5453);
++        float n011 = frac(sin(dot(fl + float3(0,1,1), float3(269.5, 183.3, 113.5))) * 43758.5453);
++        float n111 = frac(sin(dot(fl + float3(1,1,1), float3(269.5, 183.3, 113.5))) * 43758.5453);
++        float v0 = lerp(lerp(n000, n100, fr.x), lerp(n010, n110, fr.x), fr.y);
++        float v1 = lerp(lerp(n001, n101, fr.x), lerp(n011, n111, fr.x), fr.y);
++        float v = lerp(v0, v1, fr.z);
++        float puff = 1.0 - abs(v * 2.0 - 1.0);
++        detailErode += damp * puff;
++        dpos = dpos * 2.22 + float3(-8.3, 12.7, 5.1);
++        damp *= 0.53;
++    }
++
++    float erodeMask = lerp(detailErode, 1.0 - detailErode, smoothstep(0.08, 0.42, h));
++    float erosionStrength = (0.34 + 0.44 * pow(1.0 - baseDensity, 0.8)) * lerp(0.55, 0.95, h);
++    float cumulus = saturate((baseDensity - erodeMask * erosionStrength - 0.10*(detailErode-0.5)) / max(0.25, 1.0 - erosionStrength * 0.65));
++    cumulus = smoothstep(0.035, 0.82, cumulus);
++
++    // High-altitude feathery tropical trade-wind cirrus filaments (h = 0.76..0.97)
++    float cirrus = 0.0;
++    [branch] if (h > 0.76 && h < 0.97)
++    {
++        float2 cirrusUV = float2(dot(posKm.xy, float2(0.86, 0.51)) * 0.055, dot(posKm.xy, float2(-0.51, 0.86)) * 0.26) - wind * t * 0.40;
++        float cirrusStreak = 0.5 + 0.30 * sin(cirrusUV.x * 4.8 + 2.2 * sin(cirrusUV.y * 2.6))
++                           + 0.20 * cos(cirrusUV.y * 7.4 - cirrusUV.x * 2.5 + 1.1 * sin(cirrusUV.x * 9.0));
++        float cirrusBand = smoothstep(0.76, 0.86, h) * (1.0 - smoothstep(0.89, 0.97, h));
++        cirrus = cirrusBand * smoothstep(0.62 - 0.12 * Cloudiness, 0.94, cirrusStreak) * 0.055;
++    }
++
++    Extinction = (cumulus * (0.0011 + 0.0034 * Cloudiness) + cirrus * 0.00040) * horizonFade;
+ }
+-
+-// Vertical cumulus profile: flat humid condensation floor + taller towers where weather is dense
+-float cloudTop = lerp(0.25, 0.93, weather * (0.85 + 0.15 * coverBias));
+-float floorH = 0.035 + 0.145 * (1.0 - macroBillow) + 0.022 * sin(shearXY.x*2.0+q.y*0.55);
+-float heightGrad = smoothstep(floorH, floorH+0.11, h) * (1.0 - smoothstep(cloudTop * 0.42, cloudTop, h));
+-float baseDensity = saturate((macroBillow * heightGrad * (0.34 + 0.78 * weather) - (0.39 - 0.16 * weather)) * 3.2);
+-
+-// 3-octave crisp high-frequency 3D cauliflower erosion (carves sunlit puffs & torn edges)
+-float detailErode = 0.0;
+-float damp = 0.58;
+-float3 dpos = float3(shearXY * 2.62 - wind * t * 0.25, h * 9.3);
+-[unroll] for (int j = 0; j < 3; ++j)
+-{
+-    float3 fl = floor(dpos);
+-    float3 fr = frac(dpos);
+-    fr = fr * fr * (3.0 - 2.0 * fr);
+-    float n000 = frac(sin(dot(fl + float3(0,0,0), float3(269.5, 183.3, 113.5))) * 43758.5453);
+-    float n100 = frac(sin(dot(fl + float3(1,0,0), float3(269.5, 183.3, 113.5))) * 43758.5453);
+-    float n010 = frac(sin(dot(fl + float3(0,1,0), float3(269.5, 183.3, 113.5))) * 43758.5453);
+-    float n110 = frac(sin(dot(fl + float3(1,1,0), float3(269.5, 183.3, 113.5))) * 43758.5453);
+-    float n001 = frac(sin(dot(fl + float3(0,0,1), float3(269.5, 183.3, 113.5))) * 43758.5453);
+-    float n101 = frac(sin(dot(fl + float3(1,0,1), float3(269.5, 183.3, 113.5))) * 43758.5453);
+-    float n011 = frac(sin(dot(fl + float3(0,1,1), float3(269.5, 183.3, 113.5))) * 43758.5453);
+-    float n111 = frac(sin(dot(fl + float3(1,1,1), float3(269.5, 183.3, 113.5))) * 43758.5453);
+-    float v0 = lerp(lerp(n000, n100, fr.x), lerp(n010, n110, fr.x), fr.y);
+-    float v1 = lerp(lerp(n001, n101, fr.x), lerp(n011, n111, fr.x), fr.y);
+-    float v = lerp(v0, v1, fr.z);
+-    float puff = 1.0 - abs(v * 2.0 - 1.0);
+-    detailErode += damp * puff;
+-    dpos = dpos * 2.22 + float3(-8.3, 12.7, 5.1);
+-    damp *= 0.53;
+-}
+-
+-// Sculpt crisp cauliflower turrets near tops while keeping wispy curling edges near bases
+-float erodeMask = lerp(detailErode, 1.0 - detailErode, smoothstep(0.08, 0.42, h));
+-float erosionStrength = (0.34 + 0.44 * pow(1.0 - baseDensity, 0.8)) * lerp(0.55, 0.95, h);
+-float cumulus = saturate((baseDensity - erodeMask * erosionStrength - 0.10*(detailErode-0.5)) / max(0.25, 1.0 - erosionStrength * 0.65));
+-// Sharpen cloud silhouettes cleanly (no mushy low-density cotton fog around clouds)
+-cumulus = smoothstep(0.035, 0.82, cumulus);
+-
+-// High-altitude feathery tropical trade-wind cirrus filaments (h = 0.78..0.96)
+-float2 cirrusUV = float2(dot(posKm.xy, float2(0.86, 0.51)) * 0.055, dot(posKm.xy, float2(-0.51, 0.86)) * 0.26) - wind * t * 0.40;
+-float cirrusStreak = 0.5 + 0.30 * sin(cirrusUV.x * 4.8 + 2.2 * sin(cirrusUV.y * 2.6))
+-                   + 0.20 * cos(cirrusUV.y * 7.4 - cirrusUV.x * 2.5 + 1.1 * sin(cirrusUV.x * 9.0));
+-float cirrusBand = smoothstep(0.76, 0.86, h) * (1.0 - smoothstep(0.89, 0.97, h));
+-float cirrus = cirrusBand * smoothstep(0.62 - 0.12 * Cloudiness, 0.94, cirrusStreak) * 0.055;
+-
+-// Crisp optical density & luminous white scattering albedo (SkyAtmosphere + Sun physically colorize dawn/noon/sunset)
+-float Extinction = (cumulus * (0.0011 + 0.0034 * Cloudiness) + cirrus * 0.00040) * horizonFade;
+-float3 Albedo = lerp(float3(0.90, 0.92, 0.96), float3(0.99, 0.995, 1.0), smoothstep(0.04, 0.55, h));
+diff --git a/Source/OceanSurvivalEditor/Shading/V16/Leaves16.hlsl b/Source/OceanSurvivalEditor/Shading/V16/Leaves16.hlsl
+--- a/Source/OceanSurvivalEditor/Shading/V16/Leaves16.hlsl
++++ b/Source/OceanSurvivalEditor/Shading/V16/Leaves16.hlsl
+@@ -1,79 +1,38 @@
+-// 2K Botanical Leaf PBR, 24-Leaf Canopy Branchlet Atlas, Vascular Backlit SSS & Crisp Dew (v19)
++// 2K Botanical Leaf PBR, 24-Leaf Canopy Branchlet Atlas, Vascular Backlit SSS & Crisp Dew (v19 + PerfFab T4)
++// Eliminates ~45 lines of wasted broad-leaf procedural math on Canopy (>11.5) and Fern/Grass (9.5..11.5) branches.
+ float2 Field = WorldCM.xy * 0.01;
+ float2 p = Coord;
+ float f = length(fwidth(p));
+ float closeLeaf = 1.0 - smoothstep(0.006, 0.072, f);
+ float ultraLeaf = 1.0 - smoothstep(0.0018, 0.024, f);
+ float axis = abs(p.x - 0.5);
+-float mid = 1.0 - smoothstep(0.004, 0.024 + 0.24 * f, axis);
++float stain = 0.5 + 0.24 * sin(31.0 * p.x + 4.0 * cos(13.0 * p.y)) + 0.26 * cos(17.0 * p.y - 3.0 * p.x);
++float aspect = sin(Field.x * 4.3 + Field.y * 5.9) + 0.47 * cos(Field.x * 8.7 - Field.y * 2.4);
++float topFace = saturate(FaceSign);
+ 
+-// Fine micro-variation layered on top of 2K botanical leaf maps so every blade is unique
+-float curve = p.y - 0.38 * axis + 0.16 * axis * axis + 0.004 * sin(55.0 * p.y + 6.0 * axis);
+-float fineRib = 1.0 - smoothstep(0.0015, 0.0065, fwidth(curve));
+-float stria = sin(481.0 * curve + 1.71 * cos(34.0 * axis + 7.0 * p.y)) * fineRib;
+-float edge = smoothstep(0.34, 0.49, axis) * closeLeaf;
+-float stain = 0.5 + 0.24 * sin(31.0 * p.x + 4.0 * cos(13.0 * p.y)) + 0.26 * cos(17.0 * p.y - 3.0 * p.x);
+-float tone = 0.92 + 0.12 * stain + 0.036 * sin(p.y * 19.0 + p.x * 7.0) + 0.018 * cos(p.y * 41.0 - p.x * 13.0);
+-
+-// Glossy spherical morning dew / rain droplets sitting on waxy leaf upper surfaces
+-float2 beadUV = p * float2(16.0, 34.0);
+-float2 beads = frac(beadUV) - 0.5;
+-float key = frac(sin(dot(floor(beadUV), float2(13.57, 5.83))) * 1319.7);
+-float drop = closeLeaf * smoothstep(0.75, 0.90, key + 0.14 * Moisture) * (1.0 - smoothstep(0.025, 0.245, length(beads)));
+-
+-// Broad tropical leaves (Attrib.x < 9.5): driven by real 2K TropicalLeaf19 PBR maps!
+-// LeafMask: R=edge alpha, G=SSS transmission/thickness, B=cuticle roughness, A=vein crevice AO
+-float3 leafTexCol = lerp(float3(1.0, 1.0, 1.0), LeafTint * 1.26, 0.90);
+-float3 SurfaceColor = Dye * leafTexCol * tone;
+-
+-float2 spot = p * float2(10.2, 24.3);
+-float seed = frac(sin(dot(floor(spot), float2(73.42, 29.64))) * 403.28);
+-float radius = length((frac(spot) - 0.5) * float2(1.0, 0.72));
+-float blot = closeLeaf * smoothstep(0.88, 1.0, seed) * (1.0 - smoothstep(0.08, 0.26, radius));
+-float mottled = 0.5 + 0.25 * cos(78.0 * p.y + sin(68.0 * axis)) + 0.25 * cos(54.0 * axis + 3.0 * sin(p.y * 51.0));
+-SurfaceColor *= 0.96 + 0.045 * stria + 0.085 * mottled;
+-SurfaceColor = lerp(SurfaceColor, float3(0.208, 0.103, 0.024), blot * (0.42 + 0.45 * edge));
+-SurfaceColor *= lerp(float3(0.92, 0.96, 0.90), float3(1.16, 1.05, 0.88), saturate(stain * 0.76 + 0.22 * edge));
+-
+-float chlorophyll = smoothstep(0.32, 0.75, stain + 0.10 * stria);
+-SurfaceColor *= lerp(float3(0.82, 0.90, 0.96), float3(1.06, 0.99, 0.76), chlorophyll);
+-
+-float aspect = sin(Field.x * 4.3 + Field.y * 5.9) + 0.47 * cos(Field.x * 8.7 - Field.y * 2.4);
+-float oldEdge = closeLeaf * smoothstep(0.29, 0.48, axis) * smoothstep(0.38, 1.35, aspect + 0.34 * mottled);
+-SurfaceColor *= lerp(float3(0.89, 0.94, 0.98), float3(1.14, 1.05, 0.85), 0.5 + 0.28 * aspect);
+-SurfaceColor = lerp(SurfaceColor, float3(0.24, 0.136, 0.036), oldEdge * stain * 0.58);
+-
+-// 2K sculpted midrib trough + 18 curved lateral veins + quilted lamina cushions + dew dome normal
+-float3 Slope = normalize(float3(
+-    LeafBump.xy * 1.18 + float2(0.042 * stria * sign(p.x - 0.5), 0.068 * stria) + beads * drop * (0.85 + 2.15 * Moisture),
+-    max(0.25, LeafBump.z)));
+-
+-// TwoSidedSign roughness split driven by 2K cuticle roughness (LeafMask.b): glossy waxy top vs matte underside
+-float topFace = saturate(FaceSign);
+-float Gloss = lerp(0.79, clamp(LeafMask.b * 0.96, 0.19, 0.56), topFace);
+-Gloss = lerp(Gloss, 0.08, drop * topFace * 0.82);
+-
+-// Keep broad leaf geometric contour solid on tubular stems/petioles; only subtle organic wind/insect edge bites
+-float nick = smoothstep(0.460, 0.499, axis) * smoothstep(0.40, 0.70, mottled + 0.21 * sin(117.0 * p.y));
+-float biteZone = smoothstep(0.11, 0.25, p.y) * (1.0 - smoothstep(0.78, 0.94, p.y));
+-float bites = nick * closeLeaf * biteZone * smoothstep(0.46, 0.88, stain);
+-float Coverage = 1.0 - bites - max(0.0, blot - 0.38) * edge * biteZone;
+-// True vascular SSS thickness: thin translucent lamina glows backlit while sculpted woody midrib & ribs stay dark!
+-float thickness = saturate(LeafMask.g * (1.0 - 0.12 * mid));
+-float mapAO = LeafMask.a;
++float3 SurfaceColor;
++float3 Slope;
++float Gloss;
++float Coverage;
++float thickness;
++float mapAO;
++float oldEdge = 0.0;
+ 
+ // Overhead rainforest canopy sprays (Attrib.x > 11.5): 2K 24-Leaf Overlapping Botanical Branchlet Atlas!
+ if (Attrib.x > 11.5)
+ {
+-    // Distance alpha preservation prevents skyline canopy thinning on far hills while keeping razor-sharp 24-leaf cutouts up close
+     float distBoost = smoothstep(0.055, 0.22, f) * 0.20;
+     Coverage = saturate(CanopyMask.r + distBoost);
+     SurfaceColor = Dye * (CanopyTint * 1.30) * (0.90 + 0.18 * stain);
+-    // 24 individually 3D-tilted veined leaflets catch sun at distinct angles!
+     Slope = normalize(float3(CanopyBump.xy * 1.22, max(0.25, CanopyBump.z)));
+     thickness = saturate(CanopyMask.g * 0.92);
+     Gloss = lerp(0.80, clamp(CanopyMask.b * 0.94, 0.23, 0.58), topFace);
+     mapAO = CanopyMask.a;
++    [branch] if (closeLeaf > 0.0 && axis > 0.29)
++    {
++        float mottled = 0.5 + 0.25 * cos(78.0 * p.y + sin(68.0 * axis)) + 0.25 * cos(54.0 * axis + 3.0 * sin(p.y * 51.0));
++        oldEdge = closeLeaf * smoothstep(0.29, 0.48, axis) * smoothstep(0.38, 1.35, aspect + 0.34 * mottled);
++    }
+ }
+ // Cutout ferns (10) & multi-species grasses (11) fused with rotated 2K botanical micro-venation normal!
+ else if (Attrib.x > 9.5)
+@@ -84,12 +43,82 @@
+     float bladeFold = sin(p.x * 44.0) * closeLeaf * blade;
+     SurfaceColor = Dye * lerp(FernTint, GrassTint, blade) * (1.0 + 0.055 * bladeStriation + 0.045 * bladeFold);
+     thickness = lerp(0.88, 0.96, blade);
++
++    float2 beads = float2(0.0, 0.0);
++    float drop = 0.0;
++    [branch] if (closeLeaf > 0.0)
++    {
++        float2 beadUV = p * float2(16.0, 34.0);
++        beads = frac(beadUV) - 0.5;
++        float key = frac(sin(dot(floor(beadUV), float2(13.57, 5.83))) * 1319.7);
++        drop = closeLeaf * smoothstep(0.75, 0.90, key + 0.14 * Moisture) * (1.0 - smoothstep(0.025, 0.245, length(beads)));
++        if (axis > 0.29)
++        {
++            float mottled = 0.5 + 0.25 * cos(78.0 * p.y + sin(68.0 * axis)) + 0.25 * cos(54.0 * axis + 3.0 * sin(p.y * 51.0));
++            oldEdge = closeLeaf * smoothstep(0.29, 0.48, axis) * smoothstep(0.38, 1.35, aspect + 0.34 * mottled);
++        }
++    }
++
+     float3 detailN = float3(LeafDetailBump.xy * 0.36 * closeLeaf, 0.0);
+     Slope = normalize(lerp(FernBump, GrassBump, blade) + detailN + float3(0.075 * bladeStriation + 0.085 * bladeFold, 0.0, 0.0) + float3(beads * drop * (0.45 + Moisture), 0.001));
+     float texRough = lerp(FernRough.r, GrassRough.r, blade);
+     Gloss = lerp(0.78, clamp(texRough * 0.64, 0.23, 0.44), topFace);
+     Gloss = lerp(Gloss, 0.09, drop * topFace * 0.65);
+     mapAO = 1.0;
++}
++// Broad tropical leaves (Attrib.x < 9.5): driven by real 2K TropicalLeaf19 PBR maps!
++else
++{
++    float mid = 1.0 - smoothstep(0.004, 0.024 + 0.24 * f, axis);
++    float curve = p.y - 0.38 * axis + 0.16 * axis * axis + 0.004 * sin(55.0 * p.y + 6.0 * axis);
++    float fineRib = 1.0 - smoothstep(0.0015, 0.0065, fwidth(curve));
++    float stria = sin(481.0 * curve + 1.71 * cos(34.0 * axis + 7.0 * p.y)) * fineRib;
++    float edge = smoothstep(0.34, 0.49, axis) * closeLeaf;
++    float tone = 0.92 + 0.12 * stain + 0.036 * sin(p.y * 19.0 + p.x * 7.0) + 0.018 * cos(p.y * 41.0 - p.x * 13.0);
++
++    float2 beads = float2(0.0, 0.0);
++    float drop = 0.0;
++    float blot = 0.0;
++    [branch] if (closeLeaf > 0.0)
++    {
++        float2 beadUV = p * float2(16.0, 34.0);
++        beads = frac(beadUV) - 0.5;
++        float key = frac(sin(dot(floor(beadUV), float2(13.57, 5.83))) * 1319.7);
++        drop = closeLeaf * smoothstep(0.75, 0.90, key + 0.14 * Moisture) * (1.0 - smoothstep(0.025, 0.245, length(beads)));
++
++        float2 spot = p * float2(10.2, 24.3);
++        float seed = frac(sin(dot(floor(spot), float2(73.42, 29.64))) * 403.28);
++        float radius = length((frac(spot) - 0.5) * float2(1.0, 0.72));
++        blot = closeLeaf * smoothstep(0.88, 1.0, seed) * (1.0 - smoothstep(0.08, 0.26, radius));
++    }
++
++    float3 leafTexCol = lerp(float3(1.0, 1.0, 1.0), LeafTint * 1.26, 0.90);
++    SurfaceColor = Dye * leafTexCol * tone;
++    float mottled = 0.5 + 0.25 * cos(78.0 * p.y + sin(68.0 * axis)) + 0.25 * cos(54.0 * axis + 3.0 * sin(p.y * 51.0));
++    SurfaceColor *= 0.96 + 0.045 * stria + 0.085 * mottled;
++    SurfaceColor = lerp(SurfaceColor, float3(0.208, 0.103, 0.024), blot * (0.42 + 0.45 * edge));
++    SurfaceColor *= lerp(float3(0.92, 0.96, 0.90), float3(1.16, 1.05, 0.88), saturate(stain * 0.76 + 0.22 * edge));
++
++    float chlorophyll = smoothstep(0.32, 0.75, stain + 0.10 * stria);
++    SurfaceColor *= lerp(float3(0.82, 0.90, 0.96), float3(1.06, 0.99, 0.76), chlorophyll);
++
++    oldEdge = closeLeaf * smoothstep(0.29, 0.48, axis) * smoothstep(0.38, 1.35, aspect + 0.34 * mottled);
++    SurfaceColor *= lerp(float3(0.89, 0.94, 0.98), float3(1.14, 1.05, 0.85), 0.5 + 0.28 * aspect);
++    SurfaceColor = lerp(SurfaceColor, float3(0.24, 0.136, 0.036), oldEdge * stain * 0.58);
++
++    Slope = normalize(float3(
++        LeafBump.xy * 1.18 + float2(0.042 * stria * sign(p.x - 0.5), 0.068 * stria) + beads * drop * (0.85 + 2.15 * Moisture),
++        max(0.25, LeafBump.z)));
++
++    Gloss = lerp(0.79, clamp(LeafMask.b * 0.96, 0.19, 0.56), topFace);
++    Gloss = lerp(Gloss, 0.08, drop * topFace * 0.82);
++
++    float nick = smoothstep(0.460, 0.499, axis) * smoothstep(0.40, 0.70, mottled + 0.21 * sin(117.0 * p.y));
++    float biteZone = smoothstep(0.11, 0.25, p.y) * (1.0 - smoothstep(0.78, 0.94, p.y));
++    float bites = nick * closeLeaf * biteZone * smoothstep(0.46, 0.88, stain);
++    Coverage = 1.0 - bites - max(0.0, blot - 0.38) * edge * biteZone;
++    thickness = saturate(LeafMask.g * (1.0 - 0.12 * mid));
++    mapAO = LeafMask.a;
+ }
+ 
+ // PerInstanceRandom HueShift (-0.03..+0.03) and Brightness (0.78..1.15)
+diff --git a/Source/OceanSurvivalEditor/Shading/V16/Tropics16.hlsl b/Source/OceanSurvivalEditor/Shading/V16/Tropics16.hlsl
+--- a/Source/OceanSurvivalEditor/Shading/V16/Tropics16.hlsl
++++ b/Source/OceanSurvivalEditor/Shading/V16/Tropics16.hlsl
+@@ -1,4 +1,5 @@
+-// Ultra-Detail Tropical Bark, Bamboo Nodes, Mossy Rocks, Knapped Stone Tools, Twisted Rope & Forged Dao Phay (v18)
++// Ultra-Detail Tropical Bark, Bamboo Nodes, Mossy Rocks, Knapped Stone Tools, Twisted Rope & Forged Dao Phay (v18 + PerfFab T4)
++// Branch-guards RVT ground blend when pixel is outside the active blend height envelope.
+ float2 Field = WorldCM.xy * 0.01;
+ float3 SurfaceColor = Dye;
+ float3 Slope = float3(0.0, 0.0, 1.0);
+@@ -36,21 +37,18 @@
+     float3 barkMacro = (0.14 + 1.26 * BarkTint) * lerp(float3(1.0, 1.0, 1.0), 0.72 + 0.56 * BarkTintDetail, nearDetail * 0.65);
+     SurfaceColor *= barkMacro * (0.978 + 0.146 * mottling) * lerp(0.86, 1.14, randVal);
+ 
+-    // Deep vertical hardwood fissures + palm trunk horizontal growth ring scars
+     float furrowWave = sin(58.0 * p.x + 1.15 * sin(7.0 * p.y) + 0.53 * sin(13.0 * p.x));
+     float split = exp2(-26.0 * abs(furrowWave));
+     float fineRidge = sin(146.0 * p.x + 2.1 * sin(18.0 * p.y)) * nearDetail;
+     float palmRing = exp2(-42.0 * abs(sin(22.0 * p.y + 0.45 * sin(6.0 * p.x)))) * nearDetail * 0.65;
+     float patina = smoothstep(0.42, 0.92, 0.51 + 0.22 * mottling + 0.27 * cos(4.9 * p.y + 5.2 * p.x));
+ 
+-    // Dual-scale normal fusion (1x BarkBump + 3.2x rotated BarkBumpDetail + sculpted furrows & rings)
+     Slope = normalize(BarkBump * float3(0.88, 0.88, 1.0) + float3(BarkBumpDetail.xy * (0.58 * nearDetail + 0.22 * ultraClose), 0.0));
+     Slope = normalize(Slope + float3(split * 0.22 * sign(furrowWave) + 0.065 * fineRidge, 0.075 * mottling + 0.14 * palmRing, 0.0));
+ 
+     SurfaceColor *= (1.0 - split * 0.36 - palmRing * 0.22) * (1.0 + 0.065 * fineRidge);
+     SurfaceColor = lerp(SurfaceColor, SurfaceColor * float3(0.72, 1.02, 0.58), patina * 0.56);
+ 
+-    // Crustose pale-sage lichen medallions & humid climbing velvet trunk moss
+     float colonies = sin(9.6 * Field.x - 13.2 * Field.y + p.y * 6.0) + 0.5 * cos(35.0 * p.x + 23.0 * p.y);
+     float crust = smoothstep(0.66, 1.24, colonies + 0.41 * mottling + 0.24 * patina) * nearDetail;
+     float flakes = smoothstep(0.08, 0.79, sin(51.0 * p.y + 1.73 * sin(29.0 * p.x)) * cos(86.0 * p.x + 9.0 * p.y));
+@@ -63,7 +61,6 @@
+     SurfaceColor = lerp(SurfaceColor, float3(0.048, 0.108, 0.032) * (0.72 + 0.56 * flakes), trunkMoss * 0.62);
+     Slope = normalize(lerp(Slope, normalize(CragBumpDetail * float3(1.15, 1.15, 1.0)), trunkMoss * 0.48));
+ 
+-    // Close-up first-person wood shafts (warm palm-oil polish & hand-whittled grain sheen)
+     float shaftGloss = lerp(clamp(BarkRough.r, 0.54, 0.92), 0.44, ultraClose * (1.0 - split) * (1.0 - crust) * 0.45);
+     Gloss = lerp(lerp(shaftGloss, 0.80, crust), 0.88, trunkMoss * 0.75);
+     AmbientOcc = saturate(1.0 - 0.42 * split - 0.20 * palmRing - 0.14 * crust * (1.0 - flakes));
+@@ -135,7 +132,7 @@
+     Gloss = lerp(clamp(CragRough.r * 0.42, 0.14, 0.44), 0.86, moss);
+     Gloss = lerp(Gloss, 0.14, mistBand * (1.0 - moss * 0.75) * 0.7);
+ }
+-// Kind 7: Bamboo culms with authentic raised internode rings (dot tre), pale powdery sheath wax & silica fibers
++// Kind 7: Bamboo culms with authentic raised internode rings
+ else if (Attrib.x > 6.5)
+ {
+     float lines = sin(54.0 * p.x + 1.62 * sin(13.0 * p.y + p.x)) + 0.44 * cos(p.x * 113.0 + sin(12.0 * p.y));
+@@ -146,7 +143,6 @@
+     float scar = smoothstep(0.62, 0.91, fibre * 0.57 + dust * 0.54 + 0.14 * lines);
+     float aged = smoothstep(0.35, 0.91, 0.45 + 0.20 * sin(6.72 * p.y + cos(3.24 * p.x)) + 0.31 * cos(4.44 * p.x + 7.0 * p.y) + 0.22 * (randVal - 0.5));
+ 
+-    // Raised bamboo internode joints (periodic every ~0.32m along culm UV) + powdery white wax collar below node
+     float nodePhase = frac(p.y * 2.85 + 0.04 * sin(p.x * 6.0) + randVal * 0.7);
+     float nodeCrease = exp(-950.0 * (nodePhase - 0.50) * (nodePhase - 0.50));
+     float nodeRidgeTop = exp(-280.0 * (nodePhase - 0.545) * (nodePhase - 0.545));
+@@ -156,7 +152,6 @@
+     SurfaceColor *= 0.98 + 0.058 * lines + 0.048 * fineSilica + 0.17 * dust + 0.085 * fibre;
+     SurfaceColor *= lerp(float3(0.90, 1.08, 0.94), float3(1.26, 1.06, 0.76), aged);
+     SurfaceColor = lerp(SurfaceColor, SurfaceColor * 0.70 + float3(0.039, 0.026, 0.006), scar);
+-    // Dark brown sheath scar inside internode groove + pale dusty bamboo wax ring just beneath
+     SurfaceColor = lerp(SurfaceColor, float3(0.085, 0.068, 0.034), nodeCrease * 0.85);
+     SurfaceColor = lerp(SurfaceColor, SurfaceColor * 0.82 + float3(0.24, 0.25, 0.21), nodeWax * 0.42 * nearDetail);
+     Slope = normalize(float3(lines * 0.068 + fineSilica * 0.045, dust * 0.024 + (nodeRidgeTop - nodeRidgeBot) * 0.44, 1.0));
+@@ -180,15 +175,12 @@
+ {
+     if (Attrib.y > 0.5)
+     {
+-        // Museum-grade Vietnamese hand-forged Dao Phay:
+-        // Multi-scale blacksmith hammer peen facets + heat-quench oxidation wave + brushed whetstone silver bevel
+         float bevelLine = 0.63 + 0.036 * sin(p.x * 29.0 + 0.7) + 0.020 * cos(p.x * 61.0 - 1.1)
+                         + 0.012 * sin(p.x * 113.0 + p.y * 19.0);
+         float bladeZone = smoothstep(0.24, 0.30, p.x);
+         float bevelMask = smoothstep(bevelLine - 0.024, bevelLine + 0.030, p.y) * bladeZone;
+         float quenchHalo = exp(-420.0 * (p.y - bevelLine) * (p.y - bevelLine)) * bladeZone;
+ 
+-        // Primary + secondary blacksmith hammer peening craters
+         float2 hmUV1 = p * float2(32.0, 20.0);
+         float2 hmCell1 = frac(hmUV1) - 0.5;
+         float hmSeed1 = frac(sin(dot(floor(hmUV1), float2(127.1, 311.7))) * 43758.5453);
+@@ -203,15 +195,12 @@
+ 
+         float scaleVar = 0.5 + 0.28 * sin(p.x * 42.0 + 1.8 * cos(p.y * 27.0)) + 0.22 * cos(p.y * 55.0 - p.x * 17.0);
+         float fineForgeGrain = sin(p.x * 210.0 + cos(p.y * 165.0)) * 0.5 + 0.5;
+-        // Fine diagonal whetstone grinding lines + micro use scratches along gleaming cutting bevel
+         float grind = 0.5 + 0.30 * sin(p.y * 320.0 + p.x * 86.0) + 0.20 * cos(p.y * 560.0 - p.x * 48.0);
+         float useScratch = smoothstep(0.92, 0.99, sin(p.x * 145.0 - p.y * 290.0 + 4.0 * sin(p.x * 19.0)));
+         float razorEdge = smoothstep(0.935, 1.0, p.y) * bladeZone;
+ 
+         float3 forgedIron = float3(0.052, 0.048, 0.046) * (0.74 + 0.44 * scaleVar + 0.14 * fineForgeGrain) * (1.0 - 0.20 * dimple1 - 0.10 * dimple2);
+-        // Subtle warm forged scale & oiled bronze patina around rolled iron socket seam
+         forgedIron += float3(0.026, 0.014, 0.006) * (1.0 - bladeZone) * (0.42 + 0.58 * scaleVar);
+-        // Subtle iridescent charcoal-blue forge temper halo right at the hammer-bevel transition
+         forgedIron += float3(0.024, 0.030, 0.042) * quenchHalo;
+         float3 groundSteel = float3(0.70, 0.74, 0.78) * (0.85 + 0.24 * grind) + float3(0.16, 0.17, 0.18) * razorEdge + float3(0.08, 0.08, 0.09) * useScratch;
+ 
+@@ -227,8 +216,6 @@
+     }
+     else
+     {
+-        // Authentic conchoidal knapped basalt/flint stone tool head (Axe, Hammer, Spearhead)
+-        // Voronoi-like knapped flake facets + curved percussion ripples + quartz mineral glints + chalky wear
+         float2 flakeUV = p * float2(11.5, 9.2);
+         float2 fCell = floor(flakeUV);
+         float2 fFrac = frac(flakeUV) - 0.5;
+@@ -246,7 +233,6 @@
+ 
+         SurfaceColor *= 0.54 + 0.18 * chip + 1.88 * grit + 0.28 * edge + 0.16 * bevel + 0.09 * percussionRipple;
+         SurfaceColor *= 1.0 - 0.24 * flakeSeam;
+-        // Micro-crystalline quartz sparkle & chalky knapping strike marks along flake ridges
+         float quartz = smoothstep(0.46, 0.90, 0.42 * edge + 0.25 * bevel + grit * 1.85 + 0.18 * cos(29.0 * p.y + 73.0 * p.x));
+         float chalkEdge = smoothstep(0.58, 0.92, edge + 0.45 * flakeSeam) * smoothstep(0.35, 0.85, fSeed);
+         SurfaceColor *= float3(1.12, 1.08, 1.01) * (0.82 + 0.38 * quartz + 0.09 * chip);
+@@ -260,7 +246,6 @@
+ // Kind 4: 3-ply twisted sisal/hemp rope lashing, frayed coconut husk & braided fiber wraps
+ else if (Attrib.x >= 3.5)
+ {
+-    // Deep twisted 3-ply cord geometry + individual micro-hemp fibrils
+     float twist = p.x * 84.0 + p.y * 42.0 + 1.4 * sin(p.y * 18.0);
+     float plyWave = sin(twist);
+     float plyGroove = exp(-14.0 * abs(plyWave));
+@@ -283,19 +268,24 @@
+     SurfaceColor *= 1.0 - 0.23 * Moisture;
+ }
+ 
+-// RVT Ground Blending (Bamboo = 15 cm, Trunks = 20 cm, Rocks = 35 cm)
++// RVT Ground Blending (Bamboo = 15 cm, Trunks = 20 cm, Rocks = 35 cm) - branch-guarded outside blend envelope!
+ float blendHeight = (Attrib.x > 7.5) ? 35.0 : ((Attrib.x > 6.5) ? 15.0 : ((Attrib.x >= 1.5 && Attrib.x < 2.5) ? 20.0 : 0.0));
+-if (blendHeight > 0.5)
++[branch] if (blendHeight > 0.5)
+ {
+     float heightAboveGround = WorldCM.z - RvtHeight;
+-    float worldNoise = 0.5 * sin(WorldCM.x * 0.047 + sin(WorldCM.y * 0.039)) + 0.5 * cos(WorldCM.y * 0.083 - WorldCM.x * 0.061);
+-    float noisyHeight = heightAboveGround + worldNoise * 8.0;
+-    float blendMask = pow(saturate(noisyHeight / blendHeight), 1.5);
+-    float rvtHasColor = step(0.002, dot(RvtColor, float3(1.0, 1.0, 1.0)));
+-    float rvtInRange = step(-120.0, heightAboveGround) * step(heightAboveGround, blendHeight * 4.0);
+-    float rvtUse = (1.0 - blendMask) * rvtHasColor * rvtInRange;
+-
+-    SurfaceColor = lerp(SurfaceColor, RvtColor * lerp(0.84, 1.0, blendMask), rvtUse * 0.88);
+-    Gloss = lerp(Gloss, clamp(RvtRough, 0.35, 0.92), rvtUse * 0.85);
+-    AmbientOcc *= lerp(0.58, 1.0, saturate(heightAboveGround / max(8.0, blendHeight * 0.75)) * rvtHasColor * rvtInRange + (1.0 - rvtHasColor * rvtInRange));
+-}
++    [branch] if (heightAboveGround >= -120.0 && heightAboveGround <= blendHeight * 4.0)
++    {
++        float rvtHasColor = step(0.002, dot(RvtColor, float3(1.0, 1.0, 1.0)));
++        if (rvtHasColor > 0.5)
++        {
++            float worldNoise = 0.5 * sin(WorldCM.x * 0.047 + sin(WorldCM.y * 0.039)) + 0.5 * cos(WorldCM.y * 0.083 - WorldCM.x * 0.061);
++            float noisyHeight = heightAboveGround + worldNoise * 8.0;
++            float blendMask = pow(saturate(noisyHeight / blendHeight), 1.5);
++            float rvtUse = 1.0 - blendMask;
++
++            SurfaceColor = lerp(SurfaceColor, RvtColor * lerp(0.84, 1.0, blendMask), rvtUse * 0.88);
++            Gloss = lerp(Gloss, clamp(RvtRough, 0.35, 0.92), rvtUse * 0.85);
++            AmbientOcc *= lerp(0.58, 1.0, saturate(heightAboveGround / max(8.0, blendHeight * 0.75)));
++        }
++    }
++}
+diff --git a/Source/OceanSurvivalEditor/Shading/V16/Wind16.hlsl b/Source/OceanSurvivalEditor/Shading/V16/Wind16.hlsl
+--- a/Source/OceanSurvivalEditor/Shading/V16/Wind16.hlsl
++++ b/Source/OceanSurvivalEditor/Shading/V16/Wind16.hlsl
+@@ -1,5 +1,5 @@
+ float2 Field = WorldCM.xy * 0.01;
+-// Global wind vector + elastic plant sway + interactive player grass/fern parting.
++// Global wind vector + elastic plant sway + interactive player grass/fern parting (PerfFab T4).
+ float flex = min(1.66, Growth.x * PlantScale);
+ float tip = saturate(Attrib.y);
+ if (flex == 0.0 && tip == 0.0) return float3(0.0, 0.0, 0.0);
+@@ -29,20 +29,26 @@
+     WindY * reach + WindX * side,
+     -flex * 1.16 * abs(bend) + whip * (3.61 * flutter + 1.3 * sin(2.36 * phase)));
+ 
+-// Interactive Foliage Parting (Spec 4.4):
+-// PushDir = Normalize(WorldPos.XY - PlayerLocation.XY);
+-// Mask = 1 - Saturate(Distance(WorldPos, PlayerLocation) / 85cm);
+-// BendWPO = float3(PushDir * Mask * 35cm, -Mask * 15cm) * BendWeight;
+-float3 toVert = WorldCM - PlayerLocation.xyz;
+-float dist = length(toVert);
+-float rawMask = (1.0 - saturate(dist / max(1.0, BendRadius))) * saturate(PlayerLocation.w);
+-float pushMask = rawMask * rawMask * (3.0 - 2.0 * rawMask);
+-float xyLen = length(toVert.xy);
+-float2 pushDir = xyLen > 0.001 ? (toVert.xy / xyLen) : float2(1.0, 0.0);
++// Interactive Foliage Parting (Spec 4.4) - branch-guarded when player is disabled or > BendRadius away (99.9% of vertices!)
++float3 bendWPO = float3(0.0, 0.0, 0.0);
++[branch] if (PlayerLocation.w > 0.0001 && tip > 0.0001)
++{
++    float3 toVert = WorldCM - PlayerLocation.xyz;
++    float radius = max(1.0, BendRadius);
++    float distSq = dot(toVert, toVert);
++    [branch] if (distSq < radius * radius)
++    {
++        float dist = sqrt(distSq);
++        float rawMask = (1.0 - saturate(dist / radius)) * saturate(PlayerLocation.w);
++        float pushMask = rawMask * rawMask * (3.0 - 2.0 * rawMask);
++        float xyLen = length(toVert.xy);
++        float2 pushDir = xyLen > 0.001 ? (toVert.xy / xyLen) : float2(1.0, 0.0);
+ 
+-float lowFrond = smoothstep(0.5, 1.2, Attrib.x) * (1.0 - smoothstep(1.5, 2.0, Attrib.x))
+-               * (1.0 - smoothstep(110.0, 235.0, WorldCM.z - PlayerLocation.z));
+-float bendWeight = saturate(tip) * max(undergrowth, lowFrond * 0.72);
+-float3 bendWPO = float3(pushDir * (pushMask * BendStrength), -(pushMask * BendDown)) * bendWeight;
++        float lowFrond = smoothstep(0.5, 1.2, Attrib.x) * (1.0 - smoothstep(1.5, 2.0, Attrib.x))
++                       * (1.0 - smoothstep(110.0, 235.0, WorldCM.z - PlayerLocation.z));
++        float bendWeight = tip * max(undergrowth, lowFrond * 0.72);
++        bendWPO = float3(pushDir * (pushMask * BendStrength), -(pushMask * BendDown)) * bendWeight;
++    }
++}
+ 
+ return windWPO + bendWPO;

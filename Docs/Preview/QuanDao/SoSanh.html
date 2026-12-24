@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ocean Survival · Khám phá quần đảo</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#f7f0de;background:#071b20;font:16px/1.45 "Segoe UI",sans-serif}
+main{max-width:clamp(800px,calc((100vh - 222px) * 1.77778 + 76px),1400px);margin:auto;padding:clamp(12px,3vh,34px) clamp(12px,3vw,38px)}
+header,nav,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,footer{justify-content:space-between}
+small{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.22em;color:#9ed7c3}
+h1{margin:.12em 0 .35em;font:normal clamp(24px,4vw,40px) Georgia,serif}
+a{color:#b0e0d0;text-underline-offset:.3em}
+figure{margin:4px 0 15px;position:relative;aspect-ratio:16/9;overflow:hidden;background:#102c32;--x:50%;border-radius:10px}
+figure img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
+#left{clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+.split span{position:absolute;top:14px;background:#041518c9;color:white;padding:5px 14px;border-radius:6px;font-size:14px}
+.split span:first-of-type{left:14px}
+.split span+span{right:14px}
+#seam{position:absolute;left:var(--x);height:100%;width:2px;background:white;box-shadow:0 0 8px #041518}
+#seam:after{content:"↔";position:absolute;top:50%;left:1px;transform:translate(-50%,-50%);font-size:20px;background:#fff;color:#122b2d;border-radius:50%;padding:3px 9px;box-shadow:0 2px 12px #071b207f}
+input{position:absolute;width:100%;height:100%;inset:0;margin:0;opacity:0;cursor:ew-resize;touch-action:pan-y}
+figure:focus-within,button:focus-visible{outline:3px solid #ffd993;outline-offset:3px}
+button{border:1px solid #38595d;border-radius:20px;background:transparent;padding:7px 15px;color:#c4dbda;cursor:pointer;font:inherit}
+button[aria-pressed=true]{background:#f7dfaa;border-color:#f7dfaa;color:#0c2125}
+button:hover{border-color:#f7dfaa}
+nav{gap:7px}
+footer{font-size:14px;color:#a7c3bf;margin-top:16px}
+</style>
+<main>
+<header><div><small>Ocean Survival · UE 5.9</small><h1 id="label"></h1></div>
+<a id="open" target="_blank" rel="noopener">Mở ảnh mới ↗</a></header>
+<figure>
+<img id="right" alt="Bản quần đảo">
+<div class="split"><img id="left" alt="Bản Fab đầu tiên">
+<span>Bản trước</span><span>Bản mới</span>
+<div id="seam"></div><input id="range" type="range" min="0" max="100" value="50" aria-label="Kéo để so sánh hai phiên bản"></div>
+</figure>
+<nav aria-label="Góc chụp"></nav>
+<footer><div id="help"></div><div>Ảnh chụp trong game · 1280 × 720</div></footer>
+</main>
+<script>
+const views=[['BoSuoi','Thác Mây'],['RungTre','Rừng tre'],['ThamCo','Thảm cỏ'],['BaiBien','Bãi biển'],['VachDa','Hoàng hôn'],['ToanCanh','Toàn cảnh'],['BaiDau','Bãi xuất phát'],['VinhSanHo','Vịnh San Hô'],['MomDa','Đảo Mỏm Đá'],['DeoMay','Đèo Mây'],['DoiCay','Sườn đồi'],['SuoiXa','Hạ lưu']];
+const $=s=>document.querySelector(s), slider=$('#range');
+slider.oninput=()=>{
+  $('figure').style.setProperty('--x',slider.value+'%');
+  slider.setAttribute('aria-valuetext',slider.value+'% bản trước, '+(100-slider.value)+'% bản mới');
+};
+function choose(i){
+  const [key,name]=views[i], pair=i<6;
+  $('#label').textContent=name;
+  $('#right').alt=name+' trong bản mới';
+  $('#left').alt=name+' trong bản trước';
+  $('#open').href=$('#right').src=key+'.png';
+  $('.split').hidden=!pair;
+  if(pair) $('#left').src='../Fab/'+key+'.png';
+  $('#help').textContent=pair?'Kéo vạch trắng sang trái để xem bản mới, sang phải để xem bản trước.':'Góc chụp mới của bản quần đảo.';
+  slider.value=50; slider.oninput();
+  Array.from($('nav').children).forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
+}
+views.forEach((v,i)=>{
+  const b=document.createElement('button');
+  b.textContent=v[1];b.onclick=()=>choose(i);
+  $('nav').appendChild(b)
+});
+choose(0);
+</script>
+</html>

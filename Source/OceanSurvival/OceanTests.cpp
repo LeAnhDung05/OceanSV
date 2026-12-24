@@ -2,11 +2,18 @@
 
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Core/Survival.h"
+#include "Gameplay/OceanPawn.h"
+#include "UI/OceanHubAdapter.h"
+#include "Kismet/GameplayStatics.h"
 #include "OceanLook.h"
 #include "ControlRig.h"
 #include "Rigs/RigHierarchy.h"
 #include "Visuals/FingerSkin.h"
 #include "Visuals/Grove.h"
+#include "Visuals/FabGrove.h"
+#include "Visuals/FabAccents.h"
+#include "Visuals/ArchipelagoGrove.h"
+#include "Visuals/Coastline.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/Texture2D.h"
 #include "Misc/PackageName.h"
@@ -47,10 +54,285 @@ bool FOceanAssetTest::RunTest(const FString& Parameters)
         for(const auto& Slot:Mesh->GetStaticMaterials())
             TestTrue(*Asset,Slot.MaterialInterface && (Slot.MaterialSlotName==TEXT("Leaves") || Slot.MaterialSlotName==TEXT("Solid")));
     }
-    for(const TCHAR* Name:{TEXT("Interface12.png"),TEXT("camp.jpg"),TEXT("storm.jpg"),TEXT("archipelago.jpg"),TEXT("chart.png"),TEXT("Fingers.osf"),TEXT("Island.osm")})
+    for(const TCHAR* Name:{TEXT("Interface12.png"),TEXT("HubItems.png"),TEXT("HubIcons.png"),TEXT("camp.jpg"),TEXT("storm.jpg"),TEXT("archipelago.jpg"),TEXT("chart.png"),TEXT("Fingers.osf"),TEXT("Island.osm")})
     {
         FString Filename=FPaths::ProjectContentDir()/TEXT("Art")/Name;
         TestTrue(*Filename,FPaths::FileExists(Filename));
+    }
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOceanHubIntegrationTest,"OceanSurvival.Hub.Acceptance",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FOceanHubIntegrationTest::RunTest(const FString& Parameters)
+{
+    // Create an isolated transient pawn (never touches BeyondTheHorizon_01.sav or user device INI).
+    AOceanPawn* Pawn=NewObject<AOceanPawn>(GetTransientPackage());
+    if(!TestNotNull(TEXT("Transient OceanPawn"),Pawn)) return false;
+    Pawn->SetPersistDeviceSettings(false);
+
+    int32 SubHits=0;
+    const uint64 SubId=Pawn->HubAdapter().Subscribe([&](const FOceanHubSnapshot&){ ++SubHits; });
+
+    // Seed controlled fixture on flat ground near spawn (same inventory as HUONG_DAN.md)
+    auto ResetFixture=[&]()
+    {
+        auto& G=Pawn->MutableState();
+        G=ocean::Game{};
+        G.pos=ocean::spawnPoint()+ocean::V{0,-10};
+        G.yaw=0.;
+        G.z=ocean::terrain(G.pos);
+        G.bag={14,8,6,2,1,3,1,1,1,0,0,0,1};
+        G.ateFruit=true;
+        G.health=92; G.water=73; G.food=81; G.energy=86;
+        G.buildings.push_back({ocean::Fire,G.pos+ocean::V{0,3},0,G.nextStructureId++});
+        Pawn->StartNewGame();
+        // Re-apply fixture after StartNewGame resets session
+        G=ocean::Game{};
+        G.pos=ocean::spawnPoint()+ocean::V{0,-10};
+        G.yaw=0.;
+        G.z=ocean::terrain(G.pos);
+        G.bag={14,8,6,2,1,3,1,1,1,0,0,0,1};
+        G.ateFruit=true;
+        G.health=92; G.water=73; G.food=81; G.energy=86;
+        G.buildings.push_back({ocean::Fire,G.pos+ocean::V{0,3},0,G.nextStructureId++});
+        FOceanHubAdapter::SetWaypoint(*Pawn,TEXT("landmark:thac_may"));
+    };
+
+    // Test 2: Preview cancellation preserves 14/8/6, building house once leaves 5/8/1, raft reports insufficient materials
+    ResetFixture();
+    uint64 ReqId=0;
+    TestTrue(TEXT("Begin house preview"),FOceanHubAdapter::BeginPlacement(*Pawn,FName(TEXT("house")),ReqId).bOk && ReqId>0);
+    TestEqual(TEXT("No wood deducted on preview"),Pawn->State().bag[ocean::Wood],14);
+    TestEqual(TEXT("No leaf deducted on preview"),Pawn->State().bag[ocean::Leaf],6);
+    TestTrue(TEXT("Rotate preview"),FOceanHubAdapter::RotatePlacement(*Pawn,30.f).bOk);
+    TestTrue(TEXT("Cancel preview"),FOceanHubAdapter::CancelPlacement(*Pawn).bOk);
+    TestEqual(TEXT("Cancel keeps wood 14"),Pawn->State().bag[ocean::Wood],14);
+    TestEqual(TEXT("Cancel keeps stone 8"),Pawn->State().bag[ocean::Stone],8);
+    TestEqual(TEXT("Cancel keeps leaf 6"),Pawn->State().bag[ocean::Leaf],6);
+
+    // Build house once, then test double-confirm idempotency
+    TestTrue(TEXT("Begin house placement"),FOceanHubAdapter::BeginPlacement(*Pawn,FName(TEXT("house")),ReqId).bOk);
+    TestTrue(TEXT("Confirm house once"),FOceanHubAdapter::ConfirmPlacement(*Pawn,ReqId).bOk);
+    TestEqual(TEXT("After house wood=5"),Pawn->State().bag[ocean::Wood],5);
+    TestEqual(TEXT("After house stone=8"),Pawn->State().bag[ocean::Stone],8);
+    TestEqual(TEXT("After house leaf=1"),Pawn->State().bag[ocean::Leaf],1);
+    TestEqual(TEXT("House count is 1"),Pawn->BuiltCount(ocean::Hut),1);
+    TestFalse(TEXT("Duplicate confirm rejected"),FOceanHubAdapter::ConfirmPlacement(*Pawn,ReqId).bOk);
+    TestEqual(TEXT("Wood still 5 after duplicate confirm"),Pawn->State().bag[ocean::Wood],5);
+    TestEqual(TEXT("House count still 1"),Pawn->BuiltCount(ocean::Hut),1);
+
+    // Raft must report insufficient materials now (needs 10 wood, 4 leaf)
+    uint64 RaftReq=0;
+    const auto RaftRes=FOceanHubAdapter::BeginPlacement(*Pawn,FName(TEXT("raft")),RaftReq);
+    TestFalse(TEXT("Raft blocked for low materials"),RaftRes.bOk);
+    TestTrue(TEXT("Raft reports missing materials"),RaftRes.Message.Contains(TEXT("Thiếu vật liệu")));
+
+    // Test 3: Coconut, Campfire grilling (near & far), Grilled food, Tool equip/unequip & Crafting
+    ResetFixture();
+    // Far from campfire -> grilling must be rejected!
+    Pawn->MutableState().pos=ocean::spawnPoint()+ocean::V{0,-40};
+    TestFalse(TEXT("Grill far from fire rejected"),FOceanHubAdapter::UseItem(*Pawn,FName(TEXT("seafood"))).bOk);
+    TestEqual(TEXT("Seafood preserved when far"),Pawn->State().bag[ocean::RawFish],1);
+    // Back next to campfire (3m)
+    Pawn->MutableState().pos=ocean::spawnPoint()+ocean::V{0,-10};
+    TestTrue(TEXT("Drink coconut"),FOceanHubAdapter::UseItem(*Pawn,FName(TEXT("coconut"))).bOk);
+    TestEqual(TEXT("Coconut remaining 1"),Pawn->State().bag[ocean::Coconut],1);
+    TestTrue(TEXT("Water restored by game balance (+34, clamped 100)"),Pawn->State().water>=99.9);
+    TestTrue(TEXT("Grill seafood near campfire"),FOceanHubAdapter::UseItem(*Pawn,FName(TEXT("seafood"))).bOk);
+    TestEqual(TEXT("Seafood 0"),Pawn->State().bag[ocean::RawFish],0);
+    TestEqual(TEXT("Cooked 4"),Pawn->State().bag[ocean::Cooked],4);
+    TestFalse(TEXT("Cannot grill with 0 seafood"),FOceanHubAdapter::UseItem(*Pawn,FName(TEXT("seafood"))).bOk);
+    TestTrue(TEXT("Eat grilled food"),FOceanHubAdapter::UseItem(*Pawn,FName(TEXT("grilled_food"))).bOk);
+    TestEqual(TEXT("Cooked 3"),Pawn->State().bag[ocean::Cooked],3);
+    TestTrue(TEXT("Food reached 100"),Pawn->State().food>=99.9);
+    // Tool equip & unequip + crafting locked when owned, works when missing
+    TestTrue(TEXT("Equip spear"),FOceanHubAdapter::EquipItem(*Pawn,FName(TEXT("spear"))).bOk && Pawn->State().held==ocean::Spear);
+    TestTrue(TEXT("Unequip spear"),FOceanHubAdapter::EquipItem(*Pawn,FName(TEXT("spear"))).bOk && Pawn->State().held==ocean::Count);
+    TestFalse(TEXT("Craft owned axe rejected"),FOceanHubAdapter::CraftItem(*Pawn,FName(TEXT("axe"))).bOk);
+    Pawn->MutableState().bag[ocean::Axe]=0;
+    TestTrue(TEXT("Craft missing axe succeeds"),FOceanHubAdapter::CraftItem(*Pawn,FName(TEXT("axe"))).bOk);
+    TestEqual(TEXT("Axe owned"),Pawn->State().bag[ocean::Axe],1);
+    TestEqual(TEXT("Wood reduced by 2"),Pawn->State().bag[ocean::Wood],12);
+    TestFalse(TEXT("Recrafting axe rejected"),FOceanHubAdapter::CraftItem(*Pawn,FName(TEXT("axe"))).bOk);
+
+    // Test 4: Waypoint select vs pin, unpin, and auto-unpin on building removal
+    ResetFixture();
+    TestEqual(TEXT("Initially pinned Thac May"),Pawn->PinnedWaypointId(),FString(TEXT("landmark:thac_may")));
+    TestTrue(TEXT("Select Dao San Ho without pinning"),FOceanHubAdapter::SelectWaypoint(*Pawn,TEXT("island:san_ho")).bOk);
+    TestEqual(TEXT("Pin stays Thac May until E"),Pawn->PinnedWaypointId(),FString(TEXT("landmark:thac_may")));
+    TestTrue(TEXT("Pin Dao San Ho"),FOceanHubAdapter::SetWaypoint(*Pawn,TEXT("island:san_ho")).bOk);
+    const FOceanHubSnapshot SnapAfterPin=FOceanHubAdapter::ReadSnapshot(*Pawn);
+    TestEqual(TEXT("Snapshot reflects new pin"),SnapAfterPin.PinnedWaypointId,FString(TEXT("island:san_ho")));
+    TestTrue(TEXT("Clear pin"),FOceanHubAdapter::ClearWaypoint(*Pawn).bOk);
+    TestTrue(TEXT("Snapshot unpinned"),FOceanHubAdapter::ReadSnapshot(*Pawn).PinnedWaypointId.IsEmpty());
+    // Pin a campfire building, remove it, verify auto-unpin + notification
+    const uint32 FireUid=Pawn->State().buildings[0].uid;
+    const FString FireWpId=FString::Printf(TEXT("building:campfire:%u"),FireUid);
+    TestTrue(TEXT("Pin campfire building"),FOceanHubAdapter::SetWaypoint(*Pawn,FireWpId).bOk);
+    TestTrue(TEXT("Remove campfire building"),Pawn->MutableState().removeBuilding(FireUid));
+    TestFalse(TEXT("Reconcile detects missing pin"),FOceanHubAdapter::ReconcileWaypoints(*Pawn));
+    TestTrue(TEXT("Missing pin cleared"),Pawn->PinnedWaypointId().IsEmpty());
+
+    // Test 6 edge cases: overlap, raft on dry land/mountain, materials lost during preview
+    ResetFixture();
+    // Place campfire on top of existing campfire (overlap)
+    Pawn->MutableState().pos=Pawn->State().buildings[0].pos-ocean::V{2.4,0};
+    Pawn->MutableState().yaw=0.;
+    Pawn->MutableState().z=ocean::terrain(Pawn->State().pos);
+    TestTrue(TEXT("Begin overlapping fire preview"),FOceanHubAdapter::BeginPlacement(*Pawn,FName(TEXT("campfire")),ReqId).bOk);
+    TestFalse(TEXT("Overlapping placement rejected"),FOceanHubAdapter::ConfirmPlacement(*Pawn,ReqId).bOk);
+    TestEqual(TEXT("No wood deducted on overlap"),Pawn->State().bag[ocean::Wood],14);
+    FOceanHubAdapter::CancelPlacement(*Pawn);
+    // Raft on mountain / dry land rejected
+    Pawn->MutableState().pos={-175.,-90.};
+    Pawn->MutableState().z=ocean::terrain(Pawn->State().pos);
+    TestTrue(TEXT("Begin raft on mountain preview"),FOceanHubAdapter::BeginPlacement(*Pawn,FName(TEXT("raft")),ReqId).bOk);
+    TestFalse(TEXT("Raft on mountain rejected"),FOceanHubAdapter::ConfirmPlacement(*Pawn,ReqId).bOk);
+    TestEqual(TEXT("No wood deducted for invalid raft"),Pawn->State().bag[ocean::Wood],14);
+    FOceanHubAdapter::CancelPlacement(*Pawn);
+    // Materials lost during active preview -> confirm rejected!
+    ResetFixture();
+    TestTrue(TEXT("Begin house preview before losing wood"),FOceanHubAdapter::BeginPlacement(*Pawn,FName(TEXT("house")),ReqId).bOk);
+    Pawn->MutableState().bag[ocean::Wood]=2;
+    TestFalse(TEXT("Confirm rejected after materials lost"),FOceanHubAdapter::ConfirmPlacement(*Pawn,ReqId).bOk);
+    TestEqual(TEXT("Wood stays 2 (not negative)"),Pawn->State().bag[ocean::Wood],2);
+    FOceanHubAdapter::CancelPlacement(*Pawn);
+
+    // Test 5: Save/Load roundtrip on isolated temp slot + missing & corrupt save handling
+    ResetFixture();
+    const FString MissingSlot=TEXT("OceanHubTest_MissingSlot_NeverCreated");
+    const FString TempSlot=TEXT("OceanHubTest_TempSlot_AutoCleaned");
+    UGameplayStatics::DeleteGameInSlot(MissingSlot,0);
+    UGameplayStatics::DeleteGameInSlot(TempSlot,0);
+    TestFalse(TEXT("Missing save cleanly rejected"),FOceanHubAdapter::LoadSlot(*Pawn,MissingSlot).bOk);
+    FOceanHubSettings CustomOpt{1,true,false,true,1};
+    FOceanHubAdapter::ApplySettings(*Pawn,CustomOpt,false);
+    FOceanHubAdapter::SetWaypoint(*Pawn,TEXT("island:san_ho"));
+    TestTrue(TEXT("Save to isolated temp slot"),FOceanHubAdapter::SaveSlot(*Pawn,TempSlot).bOk);
+    // Mutate everything
+    Pawn->MutableState().bag[ocean::Wood]=1;
+    Pawn->MutableState().health=40;
+    FOceanHubAdapter::ClearWaypoint(*Pawn);
+    FOceanHubSettings MutatedOpt{0,false,true,false,0};
+    FOceanHubAdapter::ApplySettings(*Pawn,MutatedOpt,false);
+    // Load back & verify restoration
+    TestTrue(TEXT("Load from isolated temp slot"),FOceanHubAdapter::LoadSlot(*Pawn,TempSlot).bOk);
+    TestEqual(TEXT("Restored wood=14"),Pawn->State().bag[ocean::Wood],14);
+    TestTrue(TEXT("Restored health=92"),FMath::IsNearlyEqual(Pawn->State().health,92.,.01));
+    TestEqual(TEXT("Restored pinned waypoint"),Pawn->PinnedWaypointId(),FString(TEXT("island:san_ho")));
+    TestEqual(TEXT("Restored quality preset=1"),Pawn->QualityLevel(),1);
+    TestTrue(TEXT("Restored third person"),Pawn->IsThirdPerson());
+    TestFalse(TEXT("Restored hat off"),Pawn->IsWearingHat());
+    TestTrue(TEXT("Restored FPS counter on"),Pawn->ShowStats());
+    TestEqual(TEXT("Restored framing=1"),int32(Pawn->FramingMode()),1);
+    // Corrupt save check without mutating live session
+    if(auto* BadRec=NewObject<UOceanRecord>())
+    {
+        BadRec->Bytes={1,2,3,4,5,6,7,8,9,10,11,12};
+        UGameplayStatics::SaveGameToSlot(BadRec,TempSlot,0);
+        TestFalse(TEXT("Corrupt save rejected"),FOceanHubAdapter::LoadSlot(*Pawn,TempSlot).bOk);
+        TestEqual(TEXT("Live wood preserved on corrupt load"),Pawn->State().bag[ocean::Wood],14);
+    }
+    UGameplayStatics::DeleteGameInSlot(TempSlot,0);
+
+    // Verify subscription fired and stops firing after Unsubscribe
+    TestTrue(TEXT("Subscribers received updates"),SubHits>0);
+    const int32 HitsBeforeUnsub=SubHits;
+    Pawn->HubAdapter().Unsubscribe(SubId);
+    Pawn->OpenScreen(EOceanScreen::Hub);
+    Pawn->CloseMenu();
+    TestEqual(TEXT("No updates after unsubscribe"),SubHits,HitsBeforeUnsub);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOceanFabTest,"OceanSurvival.Content.FabGrove",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FOceanFabTest::RunTest(const FString& Parameters)
+{
+    TSet<FName> Available,Seen;
+    for(const char* Key:island::groveSpecies) Available.Add(FName(UTF8_TO_TCHAR(Key)));
+    for(const auto& Entry:oceanfab::Catalog)
+    {
+        const FName Key(UTF8_TO_TCHAR(Entry.Species));
+        TestTrue(Entry.Package,Available.Contains(Key) && !Seen.Contains(Key));
+        Seen.Add(Key);
+        UStaticMesh* Model=Entry.Load();
+        if(!TestNotNull(Entry.Package,Model)) continue;
+        TestTrue(Entry.Package,Model->GetNumLODs()>0 && Model->GetNumTriangles(0)>0 &&
+                 !Model->GetStaticMaterials().IsEmpty());
+        for(const auto& Slot:Model->GetStaticMaterials())
+            TestNotNull(Entry.Package,Slot.MaterialInterface.Get());
+
+        const auto Box=Model->GetBoundingBox();
+        FTransform Fit;
+        if(!TestTrue(Entry.Package,Entry.Fit(Box,Fit))) continue;
+        const FVector Root(127.,-523.,81.);
+        const FTransform Pose(FQuat(FVector::UpVector,1.28),Root,FVector(1.4));
+        const auto Placed=Fit*Pose;
+        const auto Center=Box.GetCenter();
+        const FVector Base(Entry.RootPivot?0.:Center.X,Entry.RootPivot?0.:Center.Y,Box.Min.Z);
+        TestTrue(Entry.Package,Placed.TransformPosition(Base).Equals(Root+FVector(0.,0.,1.4*Entry.Bottom),.01));
+        TestTrue(Entry.Package,(Box.GetSize()*Fit.GetScale3D()).Equals(
+            FVector(Entry.Width,Entry.Depth,Entry.Top-Entry.Bottom),.01));
+    }
+    FTransform InvalidFit;
+    TestFalse(TEXT("Reject an empty mesh"),oceanfab::Catalog[0].Fit(FBox(ForceInit),InvalidFit));
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FOceanArchipelagoTest,"OceanSurvival.Content.Archipelago",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FOceanArchipelagoTest::RunTest(const FString& Parameters)
+{
+    TSet<FName> Keys;
+    for(const char* Name:island::groveSpecies) Keys.Add(FName(UTF8_TO_TCHAR(Name)));
+    for(const auto& Plant:oceanfab::Plants)
+    {
+        const FName Key(UTF8_TO_TCHAR(Plant.Key));
+        TestTrue(Plant.Package,!Keys.Contains(Key) && FPackageName::DoesPackageExist(Plant.Package));
+        Keys.Add(Key);
+        const FBox TestBox(FVector(-135,-221,-10),FVector(146,237,710));
+        const auto Transform=Plant.Place(TestBox);
+        TestTrue(Plant.Package,FMath::IsNearlyEqual(TestBox.GetSize().Z*Transform.GetScale3D().Z,Plant.Height,.01)
+                 && Transform.GetTranslation().Z==-Plant.Embed && Transform.GetScale3D().GetMin()>0.);
+    }
+    for(const auto& Entry:oceanfab::Accents)
+    {
+        const FName Key(UTF8_TO_TCHAR(Entry.Species));
+        TestFalse(Entry.Package,Keys.Contains(Key));
+        Keys.Add(Key);
+        auto* Model=Entry.Load();
+        if(!TestNotNull(Entry.Package,Model)) continue;
+        FTransform Fit;
+        TestTrue(Entry.Package,Entry.Fit(Model->GetBoundingBox(),Fit) && Model->GetNumLODs()>0 &&
+            Model->GetNumTriangles(0)>0 && !Model->GetStaticMaterials().IsEmpty());
+        for(const auto& Slot:Model->GetStaticMaterials())
+            TestNotNull(Entry.Package,Slot.MaterialInterface.Get());
+    }
+    ocean::Game Session;
+    TSet<FName> Routed;
+    auto Tiles=island::vegetation(Session);
+    oceanfab::DressEscarpments(Tiles);
+    for(const auto& Tile:Tiles)
+        for(const auto& Stem:Tile.objects)
+        {
+            if(Stem.source>=0) continue;
+            Routed.Add(FName(UTF8_TO_TCHAR(oceanfab::Habitat(Stem,Stem.name,2))));
+        }
+    for(const auto& Key:Routed) TestTrue(*Key.ToString(),Keys.Contains(Key));
+    for(int X=-8;X<=-3;X++)
+    {
+        std::vector<island::Instance> A,B;
+        oceanfab::DressTide(A,X,-15);
+        oceanfab::DressTide(B,X,-15);
+        TestTrue(TEXT("Reproducible tideline"),A.size()==B.size());
+        for(size_t I=0;I<std::min(A.size(),B.size());I++)
+            TestTrue(TEXT("Anchored beach detail"),(A[I].position-B[I].position).len2()<1.e-8 &&
+                A[I].scale==B[I].scale && std::abs(ocean::terrain(A[I].position)-A[I].base)<.04);
     }
     return true;
 }

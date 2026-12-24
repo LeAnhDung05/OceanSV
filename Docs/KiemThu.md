@@ -47,6 +47,21 @@ Chạy lại trong thư mục gốc trên macOS bằng hai lệnh sau.
 
 Trên Windows có thể chạy `Scripts\test-core.bat` trong **x64 Native Tools Command Prompt for VS 2022**.
 
+## Kiểm tra giao diện trong Unreal 5.9
+
+Sau khi biên dịch `OceanSurvivalEditor`, chạy lệnh sau trong Command Prompt tại thư mục gốc. Đặt `UE_ROOT` trỏ đến thư mục UE 5.9 trên máy.
+
+```bat
+"%UE_ROOT%\Engine\Binaries\Win64\UnrealEditor-Cmd.exe" "%CD%\OceanSurvival.uproject" -game -OceanStills -OceanHubViews -OceanOriginalGrove -AsyncTextureCompilation=0 -RenderOffscreen -windowed -ResX=1600 -ResY=900 -NoSound -unattended -nop4 -nosplash -NoLiveCoding -NoScreenMessages
+```
+
+Game đọc [danh sách cảnh](../Tests/HubViews.txt) và ghi ảnh vào `Saved\HubViews`. Mỗi lần chạy thay thế ảnh cùng tên. Các cảnh dùng dữ liệu thử riêng và không ghi vào ô lưu của người chơi.
+
+- So sánh `FirstDay`, `Warning` và `Overview` để kiểm tra danh sách 4, 5 và 6 điểm đến, ôxy, thông báo và bộ đếm FPS.
+- Đối chiếu đường đi, ký hiệu hướng bắc, tỷ lệ 100 m và mũi tên người chơi ở `Overview`, `Chart` và `Offshore`.
+- Khi chơi thử, mở **I**, chọn một điểm khác điểm đã ghim rồi nhấn **M**. Hải đồ phải giữ điểm đang chọn. Nhấn **R** để bỏ ghim và **E** để ghim điểm mới. Kiểm tra cả chuột và phím khi đổi kích thước cửa sổ.
+- Trong **Tab**, rê chuột từ một ô vật phẩm xuống nút sử dụng. Tên và tác dụng của món đang xem phải khớp với nút.
+
 ## Phần cần chạy trên Windows với Unreal 5.6
 
 Các bước sau chưa được chạy trên máy phát triển.

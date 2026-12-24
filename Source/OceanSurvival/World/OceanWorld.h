@@ -51,14 +51,31 @@ private:
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> StreamMaterial;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> BeachMaterial;
     UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> CloudsMaterial;
+    UPROPERTY() TObjectPtr<UMaterialInterface> FabRockMaster;
+    UPROPERTY() TMap<FName,TObjectPtr<UMaterialInstanceDynamic>> FabRockSpeciesMIDs;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> FabBarkMaterial;
+    UPROPERTY() TObjectPtr<UMaterialInstanceDynamic> FabRoseMaterial;
+    UMaterialInstanceDynamic* GetOrCreateFabRockMID(const std::string& Species,const UMaterialInterface* OrigMat,bool bCliff,bool bCoast);
     UPROPERTY() TObjectPtr<UMaterialParameterCollection> WindCollection;
     UPROPERTY() TObjectPtr<UMaterialParameterCollection> PlayerCollection;
+    UPROPERTY() TObjectPtr<UMaterialParameterCollection> FoliageWindCollection;
     UPROPERTY() TObjectPtr<URuntimeVirtualTexture> RvtColorAsset;
     UPROPERTY() TObjectPtr<URuntimeVirtualTexture> RvtHeightAsset;
     struct FGroveBatch
     {
         TWeakObjectPtr<UInstancedStaticMeshComponent> Component;
+        TWeakObjectPtr<class UInstancedSkinnedMeshComponent> Assembly;
         TArray<FTransform> Active,Next;
+        const TArray<FTransform>* LocalFit=nullptr;
+        bool bGrass=false;
+        bool bGroundMat=false;
+        bool bFern=false;
+        bool bFlower=false;
+        bool bRock=false;
+        bool bCliffRock=false;
+        bool bCoastRock=false;
+        bool bWoodyTrunk=false;
+        bool bFallenWood=false;
     };
     using FGroveGroup=std::map<std::string,FGroveBatch>;
     struct FSector
@@ -67,6 +84,14 @@ private:
         FGroveGroup Group;
     };
     UPROPERTY() TMap<FName,TObjectPtr<UStaticMesh>> GroveModels;
+    UPROPERTY() TMap<FName,TObjectPtr<USkeletalMesh>> CanopyModels;
+    bool bFabLandscape=false;
+#if WITH_EDITOR
+    bool bLogFabPlacements=false;
+    TSet<FName> LoggedFabModels;
+#endif
+    // Filled once before any sector builds its batches. std::map keeps values stable.
+    std::map<std::string,TArray<FTransform>> LibraryFits;
     std::map<std::pair<int,int>,FSector> Sectors;
     FGroveGroup Understory;
     std::array<std::vector<island::Instance>,island::patchSide*island::patchSide> FloorStems;

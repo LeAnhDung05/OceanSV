@@ -2,7 +2,11 @@
 
 **v1.5.0 · Unreal Engine 5.9 · C++20 · chơi đơn · góc nhìn thứ nhất và thứ ba**
 
-![Rừng tre trong UE5](Docs/Preview/v15/02-RungTre.png)
+**Cảnh quan quần đảo** · [Chơi thử](ChoiThu.bat) · [Kéo để so sánh hình ảnh](Docs/Preview/QuanDao/SoSanh.html) · [Danh mục Fab](Docs/ThuVienFab.md)
+
+Game dùng nội dung từ 28 gói Fab cho rừng, vách núi, thác nước và bờ biển. Mặc định là mức Điện ảnh. Nhấn **F7** để chuyển mức đồ họa và **F3** để xem hiệu năng. Xem [khu vực nên ghé và kết quả kiểm tra](Docs/CanhQuanFab.md).
+
+![Thác Mây trên Đảo Bình Minh](Docs/Preview/QuanDao/BoSuoi.png)
 
 Bạn tỉnh lại trên bãi cát ở Đảo Bình Minh. Hãy tìm nước, chế tạo đồ, kiếm thức ăn, dựng nhà và đóng bè sang Đảo San Hô hoặc Đảo Mỏm Đá. Sau khi cập bờ, bạn có thể tiếp tục sinh tồn tự do.
 
@@ -10,7 +14,13 @@ Bạn tỉnh lại trên bãi cát ở Đảo Bình Minh. Hãy tìm nước, ch�
 
 Bản v1.5 đọc được ô lưu v1.4. **Nếu định quay lại v1.4, hãy giữ bản sao ô lưu cũ trước khi ghi trong v1.5.** Định dạng sau khi ghi là OSV2. Bè mắc trên phần đất mới được chuyển ra vùng nước gần đó.
 
-Mặc định chỉ có giáo dùng tay trái. Rìu, búa, dừa và đồ nướng dùng tay phải. Nhấn **I** để mở tổng quan, chọn điểm bằng **W**, **S** hoặc phím **1–4**. Nhấn **E** để ghim lên la bàn. Mở lại tổng quan và nhấn **R** để bỏ ghim. Ghim chỉ dùng trong phiên hiện tại. Dùng **Tab** để chế tạo hoặc **B** để chọn công trình bằng **A/D**.
+## Giao diện sinh tồn
+
+[Tổng quan](Docs/Preview/Hub/Overview.png) · [Túi đồ](Docs/Preview/Hub/Backpack.png) · [Xây dựng](Docs/Preview/Hub/Build.png) · [Hải đồ](Docs/Preview/Hub/Chart.png) · [Sổ tay](Docs/Preview/Hub/Guide.png)
+
+Nhấn **I** để mở **Tổng quan**. Bên trái là mục tiêu, thể trạng và hành trang. Bên phải là bản đồ và danh sách điểm đến. Chọn bằng chuột, con lăn, **W/S** hoặc phím **1–6**. Trại và bè xuất hiện trong danh sách sau khi xây. Nhấn **M** để xem điểm đang chọn trên hải đồ lớn, **E** để ghim lên la bàn và **R** để bỏ ghim. Ghim chỉ dùng trong phiên hiện tại.
+
+Nhấp vào hàng hành trang hoặc nhấn **Tab** để mở túi đồ và chế tạo. Nhấn **B** để chọn công trình bằng **A/D**, **H** để xem sổ tay và cài đặt, **Q** để trở lại trò chơi.
 
 ## Mở game và chỉnh tay trong UE5
 
@@ -22,7 +32,7 @@ Chọn một điểm màu hoặc tên kết thúc bằng `_CTRL` trong Rig Hiera
 
 Mở **Tools → Ocean Survival → Đồ họa và tư thế cầm** để đổi tay cầm rìu, hiện thêm tay sau khi cầm giáo và chỉnh ánh sáng, cây hoặc nước. Khi đang ở màn hình chính trong Play, dùng mục **Cảnh trong Play** để xem thử từng tư thế.
 
-Xem [ảnh chụp trong UE5](Docs/Preview/v15) và [kết quả đo hiệu năng](Docs/HieuNang15.md). 22 ảnh đầu cùng góc máy với [v1.4](Docs/Preview/v14). Các ảnh tiếp theo chụp bán đảo phía nam và hải đồ. Ảnh được chụp trực tiếp từ UE5 trên macOS. Các cảnh có giao diện dùng túi đồ mẫu. Bản Windows chưa được chạy thử.
+Xem [ảnh chụp trong UE5](Docs/Preview/v15) và [kết quả đo hiệu năng](Docs/HieuNang15.md). 22 ảnh đầu cùng góc máy với [v1.4](Docs/Preview/v14). Các ảnh tiếp theo chụp bán đảo phía nam và hải đồ. Ảnh v1.5 được chụp trực tiếp từ UE5 trên macOS. Các cảnh có giao diện dùng túi đồ mẫu. Đợt cập nhật Fab được kiểm tra trong chế độ game trên Windows.
 
 ## Chạy thử trên Windows
 
@@ -50,9 +60,9 @@ Từ bãi xuất phát ở Bình Minh, quay về **nam (180°)** trên la bàn, 
 
 ## Chuyến đi đầu tiên
 
-1. Nhìn xuống quả dừa ngay trước mặt. Nhấn **E**, chọn **4** rồi bấm chuột trái để ăn và uống nước dừa. Nhặt thêm gỗ, đá và lá cọ quanh đó.
+1. Nhìn xuống quả dừa ngay trước mặt. Nhấn **E**, chọn **5** rồi bấm chuột trái để ăn và uống nước dừa. Nhặt thêm gỗ, đá và lá cọ quanh đó.
 2. Nhấn **Tab**, chọn rìu bằng **W/S**, nhấn **Enter**. Đến gần cây dừa và chặt ba nhát bằng chuột trái. Mỗi cây cho 6 gỗ, 3 lá và 2 quả dừa.
-3. Gom 3 gỗ và 3 đá. Nhấn **B**, chọn **Lửa trại**, nhấn **Enter** rồi bấm chuột trái trên nền đất khô để đặt. Làm giáo, lại gần cá ngoài bãi cạn hoặc cua trên cát, nhấn **2** rồi chuột trái. Trở về lửa, nhấn **E** để nướng và **5** rồi chuột trái để ăn.
+3. Gom 3 gỗ và 3 đá. Nhấn **B**, chọn **Lửa trại**, nhấn **Enter** rồi bấm chuột trái trên nền đất khô để đặt. Làm giáo, lại gần cá ngoài bãi cạn hoặc cua trên cát, nhấn **2** rồi chuột trái. Trở về lửa, nhấn **E** để nướng và **6** rồi chuột trái để ăn.
 4. Làm búa, nhấn **B** và chọn nhà gỗ. Chọn chỗ bằng phẳng, nhấn **R** để xoay. Hình xanh cho phép đặt, hình đỏ báo vị trí không hợp lệ. Đứng gần nhà và nhấn **E** để nghỉ đến bình minh nếu còn đủ thức ăn và nước.
 5. Nhấn **F5** để lưu. Lội ra mép biển, chọn bè trong **B**, hướng mũi bè ra biển rồi đặt. Dùng **E** lên bè, **M** xem hải đồ, **W/S** tiến lùi, **A/D** đổi hướng. Khi chạm bãi cạn, nhấn **E** và đi bộ lên bờ để ghi nhận hành trình.
 
@@ -76,7 +86,7 @@ Từ bãi xuất phát ở Bình Minh, quay về **nam (180°)** trên la bàn, 
 | Shift, Space | Chạy hoặc bơi nhanh, nhảy trên cạn |
 | Giữ Ctrl rồi thả | Lặn rồi tự nổi lên |
 | E | Nhặt, dùng công cụ đúng mục tiêu, nướng, nghỉ, lên hoặc xuống bè |
-| 1, 2, 3, 4, 5 | Rìu, giáo, búa, dừa, đồ nướng |
+| 1, 2, 3, 4, 5, 6 | Rìu, giáo, búa, dao phay, dừa, đồ nướng |
 | Giữ F | Quan sát vật đang cầm ở góc thứ nhất |
 | Chuột trái | Sử dụng hoặc xác nhận vị trí xây |
 | I | Xem chỉ số sinh tồn, nhiệm vụ, vị trí và các đảo đã đến |

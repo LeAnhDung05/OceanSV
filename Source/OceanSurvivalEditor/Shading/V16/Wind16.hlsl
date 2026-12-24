@@ -1,5 +1,5 @@
 float2 Field = WorldCM.xy * 0.01;
-// Global wind vector + elastic plant sway + interactive player grass/fern parting.
+// Global wind vector + elastic plant sway + interactive player grass/fern parting (PerfFab T4).
 float flex = min(1.66, Growth.x * PlantScale);
 float tip = saturate(Attrib.y);
 if (flex == 0.0 && tip == 0.0) return float3(0.0, 0.0, 0.0);
@@ -29,20 +29,39 @@ float3 windWPO = BreezeScale * (0.27 + 1.51 * Gale) * float3(
     WindY * reach + WindX * side,
     -flex * 1.16 * abs(bend) + whip * (3.61 * flutter + 1.3 * sin(2.36 * phase)));
 
-// Interactive Foliage Parting (Spec 4.4):
-// PushDir = Normalize(WorldPos.XY - PlayerLocation.XY);
-// Mask = 1 - Saturate(Distance(WorldPos, PlayerLocation) / 85cm);
-// BendWPO = float3(PushDir * Mask * 35cm, -Mask * 15cm) * BendWeight;
-float3 toVert = WorldCM - PlayerLocation.xyz;
-float dist = length(toVert);
-float rawMask = (1.0 - saturate(dist / max(1.0, BendRadius))) * saturate(PlayerLocation.w);
-float pushMask = rawMask * rawMask * (3.0 - 2.0 * rawMask);
-float xyLen = length(toVert.xy);
-float2 pushDir = xyLen > 0.001 ? (toVert.xy / xyLen) : float2(1.0, 0.0);
+// Interactive Foliage Parting (Spec 4.4) - branch-guarded when player is disabled or > BendRadius away (99.9% of vertices!)
+float3 bendWPO = float3(0.0, 0.0, 0.0);
+[branch] if (PlayerLocation.w > 0.0001 && tip > 0.0001)
+{
+    float3 toVert = WorldCM - PlayerLocation.xyz;
+    float radius = max(1.0, BendRadius);
+    float distSq = dot(toVert, toVert);
+    [branch] if (distSq < radius * radius)
+    {
+        float dist = sqrt(distSq);
+        float rawMask = (1.0 - saturate(dist / radius)) * saturate(PlayerLocation.w);
+        float pushMask = rawMask * rawMask * (3.0 - 2.0 * rawMask);
+        float xyLen = length(toVert.xy);
+        float2 pushDir = xyLen > 0.001 ? (toVert.xy / xyLen) : float2(1.0, 0.0);
 
-float lowFrond = smoothstep(0.5, 1.2, Attrib.x) * (1.0 - smoothstep(1.5, 2.0, Attrib.x))
-               * (1.0 - smoothstep(110.0, 235.0, WorldCM.z - PlayerLocation.z));
-float bendWeight = saturate(tip) * max(undergrowth, lowFrond * 0.72);
-float3 bendWPO = float3(pushDir * (pushMask * BendStrength), -(pushMask * BendDown)) * bendWeight;
+        float lowFrond = smoothstep(0.5, 1.2, Attrib.x) * (1.0 - smoothstep(1.5, 2.0, Attrib.x))
+                       * (1.0 - smoothstep(110.0, 235.0, WorldCM.z - PlayerLocation.z));
+        float bendWeight = tip * max(undergrowth, lowFrond * 0.72);
+        bendWPO = float3(pushDir * (pushMask * BendStrength), -(pushMask * BendDown)) * bendWeight;
+    }
+}
 
-return windWPO + bendWPO;
+// Subtle natural static organic trunk curvature on tall palms & forest trees (identical on trunk & canopy, pinned at root!)
+float3 organicBend = float3(0.0, 0.0, 0.0);
+float tallTree = smoothstep(0.14, 0.36, Growth.x);
+[branch] if (tallTree > 0.001)
+{
+    float archAngle = AnchorPhase * 7.31 + 1.17;
+    float2 archDir = float2(cos(archAngle), sin(archAngle));
+    float hNorm = saturate((Growth.x - 0.12) * 1.25);
+    float archAmp = (0.45 + 0.55 * frac(abs(AnchorPhase * 3.19))) * PlantScale;
+    float bow = (hNorm * hNorm * 32.0 + sin(hNorm * 3.14159) * 12.0) * archAmp * tallTree;
+    organicBend = float3(archDir * bow, -hNorm * hNorm * 4.2 * archAmp * tallTree);
+}
+
+return windWPO + bendWPO + organicBend;
